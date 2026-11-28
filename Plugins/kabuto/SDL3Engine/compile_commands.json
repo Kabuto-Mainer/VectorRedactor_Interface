@@ -1,0 +1,20 @@
+[
+  {
+    "file": "src/SDL3Engine.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-I../../../SDK",
+      "-I.",
+      "-o",
+      "libkabuto_SDL3Engine.so",
+      "src/SDL3Engine.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/SDL3Engine",
+    "output": "libkabuto_SDL3Engine.so"
+  }
+]

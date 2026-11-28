@@ -1,0 +1,21 @@
+[
+  {
+    "file": "src/Palette.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-I../../../SDK",
+      "-I../../../Plugins/",
+      "-I.",
+      "-o",
+      "libkabuto_Palette.so",
+      "src/Palette.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/Palette",
+    "output": "libkabuto_Palette.so"
+  }
+]

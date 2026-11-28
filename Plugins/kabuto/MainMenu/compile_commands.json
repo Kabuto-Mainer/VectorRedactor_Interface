@@ -1,0 +1,21 @@
+[
+  {
+    "file": "src/MainMenu.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-I../../../SDK",
+      "-I../../../Plugins/",
+      "-I.",
+      "-o",
+      "libkabuto_MainMenu.so",
+      "src/MainMenu.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/MainMenu",
+    "output": "libkabuto_MainMenu.so"
+  }
+]

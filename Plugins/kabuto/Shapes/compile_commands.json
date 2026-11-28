@@ -1,0 +1,42 @@
+[
+  {
+    "file": "src/Polygon.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-I../../../SDK",
+      "-I../../../",
+      "-I.",
+      "-Iinclude",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-o",
+      "libkabuto_Shapes.so",
+      "src/Polygon.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/Shapes",
+    "output": "libkabuto_Shapes.so"
+  },
+  {
+    "file": "src/PolygonComponent.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-I../../../SDK",
+      "-I../../../",
+      "-I.",
+      "-Iinclude",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-o",
+      "libkabuto_Shapes.so",
+      "src/PolygonComponent.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/Shapes",
+    "output": "libkabuto_Shapes.so"
+  }
+]

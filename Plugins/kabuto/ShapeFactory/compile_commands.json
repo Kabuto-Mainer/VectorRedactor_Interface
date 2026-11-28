@@ -1,0 +1,21 @@
+[
+  {
+    "file": "src/ShapeFactory.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-Iinclude",
+      "-I../../../SDK",
+      "-I.",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-o",
+      "libkabuto_ShapeFactory.so",
+      "src/ShapeFactory.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/ShapeFactory",
+    "output": "libkabuto_ShapeFactory.so"
+  }
+]

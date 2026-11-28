@@ -1,19 +1,27 @@
-CXX      := clang++
-CXXFLAGS := -std=c++23 -fpic -g -Wall -Wextra
-INCLUDES := -I../../../SDK -I../../../Plugins/ -I.
-LDLIBS   := -ldl -lSDL3 -lSDL3_gfx -lSDL3_ttf -lSDL3_image -ljsoncpp
+CXX       := clang++
+CXXFLAGS  := -std=c++23 -fPIC -g -Wall -Wextra
+INCLUDES  := -Iinclude -I../../../SDK -I.
+SRCS      := src/UIFW.cpp
+BASE_NAME := libkabuto_UIFW
+LDLIBS   := -ldl -ljsoncpp
 
-SRC     := src/UIFW.cpp
-HEADERS := $(wildcard export/*.hpp) $(wildcard include/*.hpp)
-LIB     := libkabuto_UIFW.so
+UNAME_S := $(shell uname -s)
 
-all: $(LIB)
+ifeq ($(UNAME_S),Darwin)
+	TARGET  := $(BASE_NAME).dylib
+	LDFLAGS := -dynamiclib -undefined dynamic_lookup
+else
+	TARGET  := $(BASE_NAME).so
+	LDFLAGS := -shared
+endif
 
-$(LIB): $(SRC) $(HEADERS)
-	@echo [Building $(LIB)]
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -shared -o $@ $(SRC) $(LDLIBS)
+all: $(TARGET)
+
+$(TARGET): $(SRCS)
+	@echo "[Building $(TARGET) on $(UNAME_S)]"
+$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRCS) $(LDFLAGS) -o $(TARGET) $(LDLIBS)
 
 clean:
-	rm -f $(LIB)
+	rm -rf $(BASE_NAME).so $(BASE_NAME).dylib *.dSYM
 
 .PHONY: all clean
