@@ -1,7 +1,9 @@
 #include "Desktop.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
+#include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
+#include "Utils/Vec2F.hpp"
 
 #include <cassert>
 #include <memory>
@@ -26,8 +28,13 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
 /* Desktop::Node */
 
+Desktop::Node::Node()
+	: BlankWindow(BoxF(Vec2F(1920, 1080)), IRenderer::Color::WHITE)
+{ }
+
 void Desktop::Node::render()
 {
+	BlankWindow::render();
 	renderChildren();
 }
 

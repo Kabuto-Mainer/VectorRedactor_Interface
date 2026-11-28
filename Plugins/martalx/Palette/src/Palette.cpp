@@ -6,6 +6,7 @@
 #include "UIFW/UIFW.hpp"
 #include "Interfaces/Package.hpp"
 #include <cassert>
+#include <memory>
 
 using namespace MartAlx;
 
@@ -61,8 +62,6 @@ Palette::Node::Node()
 	const auto blue_button = switcher->addButton(UIFW::Icon("./images/blue.png"));
 	const auto yellow_button = switcher->addButton(UIFW::Icon("./images/yellow.png"));
 	const auto black_button = switcher->addButton(UIFW::Icon("./images/black.png"));
-
-	switcher->setToggledButton(red_button);
 
 	const auto on_switch = [=](ID switched_button) -> void
 	{

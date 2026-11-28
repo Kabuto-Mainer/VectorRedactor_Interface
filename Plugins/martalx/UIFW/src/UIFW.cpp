@@ -6,8 +6,10 @@
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
+#include "StatusBar/IStatusBar.hpp"
 
 #include <cassert>
+#include <cstdarg>
 #include <memory>
 #include <string>
 #include <variant>
@@ -402,9 +404,55 @@ void TexturedButton::render()
 	renderChildren();
 }
 
-//CloseableWindow::CloseableWindow()
-//{
-//	auto close_button = std::make_unique<StandardButton>(Icon(CLOSE_BUTTON_FILENAME));
-//
-//}
+/* StatusBar */
+
+StatusBar::StatusBar(const IRenderer::TextFormat &text_format)
+	: BlankWindow(BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F)), text_format_(text_format)
+{ }
+
+void StatusBar::print(const std::string &str)
+{
+	str_ = str;
+}
+
+void StatusBar::clear()
+{
+	str_.clear();
+}
+
+void StatusBar::render()
+{
+	const auto theme_info = IRenderer::Color { .r = 0, .g = 255, .b = 0, .a = 50 };
+	const auto theme_warning = IRenderer::Color { .r = 255, .g = 255, .b = 0, .a = 50 };
+	const auto theme_error = IRenderer::Color { .r = 255, .g = 0, .b = 0, .a = 50 };
+
+	IStatusBar *status_bar = nullptr;
+	auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	const auto status = status_bar->status();
+	switch(status)
+	{
+		case IStatusBar::Status::INFO:
+			setBackground(theme_info);
+			break;
+		case IStatusBar::Status::WARNING:
+			setBackground(theme_warning);
+			break;
+		case IStatusBar::Status::ERROR:
+			setBackground(theme_error);
+			break;
+
+		default:
+			assert(0 && "Unreachable");
+	}
+
+	BlankWindow::render();
+
+	IRenderer *renderer = nullptr;
+	error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	renderer->renderText(IRenderer::Color::BLACK, ::globalBox(*this), str_, text_format_);
+}
 

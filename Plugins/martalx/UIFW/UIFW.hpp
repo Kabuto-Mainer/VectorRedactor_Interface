@@ -158,6 +158,21 @@ class TexturedButton : public AButton
 		Icons icons_;
 };
 
+class StatusBar : public BlankWindow
+{
+	public:
+		StatusBar(const IRenderer::TextFormat &text_format);
+
+		void print(const std::string &str);
+		void clear();
+
+		void render() override final;
+
+	private:
+		IRenderer::TextFormat text_format_;
+		std::string str_;
+};
+
 //class CloseableWindow : public BlankWindow
 //{
 //	private:

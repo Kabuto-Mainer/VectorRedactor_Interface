@@ -3,7 +3,7 @@
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Utils/TObject.hpp"
-#include "Utils/TWidget.hpp"
+#include "UIFW/UIFW.hpp"
 
 #include <memory>
 
@@ -32,9 +32,11 @@ class Desktop final : public IDesktop
 		[[deprecated]] Error remove(TObject::ID object_id) override;
 };
 
-class Desktop::Node final : public TWidget
+class Desktop::Node final : public UIFW::BlankWindow
 {
 	public:
+		Node();
+
 		void render() override;
 		bool processEvent(const IInputPump::Event& event) override;
 };

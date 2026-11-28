@@ -51,7 +51,7 @@ ToolManager::Error ToolManager::addTool(std::unique_ptr<ATool> tool)
 	return Error::SUCCESS;
 }
 
-ToolManager::Error ToolManager::removeTool(ATool::ID tool_id)
+ToolManager::Error ToolManager::removeTool([[maybe_unused]] ATool::ID tool_id)
 {
 	// ISSUE: why this function is needed
 	ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "%s is a stub", __func__);
@@ -94,12 +94,12 @@ bool ToolManager::Node::processEvent(const IInputPump::Event &event)
 	return tool_manager->processEvent(event);
 }
 
-Vec2F ToolManager::Node::mapLocalToGlobal(const Vec2F& pos) const
+Vec2F ToolManager::Node::mapLocalToGlobal([[maybe_unused]] const Vec2F& pos) const
 {
 	assert(0 && "Unreachable");
 }
 
-Vec2F ToolManager::Node::mapGlobalToLocal(const Vec2F& pos) const
+Vec2F ToolManager::Node::mapGlobalToLocal([[maybe_unused]] const Vec2F& pos) const
 {
 	assert(0 && "Unreachable");
 }

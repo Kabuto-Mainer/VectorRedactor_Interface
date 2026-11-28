@@ -1,5 +1,0 @@
-.gitignore
-*.so
-app
-compile_flags.txt
-*.json

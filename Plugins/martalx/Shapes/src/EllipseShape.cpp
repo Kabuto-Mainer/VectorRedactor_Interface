@@ -28,7 +28,7 @@ Ellipse::Ellipse()
 	: color_(std::make_unique<Color>())
 { }
 
-bool Ellipse::processEvent(const IInputPump::Event &event)
+bool Ellipse::processEvent([[maybe_unused]] const IInputPump::Event &event)
 {
 	// FIXME: maybe process something...
 	return false;

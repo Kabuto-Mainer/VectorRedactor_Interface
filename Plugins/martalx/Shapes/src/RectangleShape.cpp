@@ -28,7 +28,7 @@ Rectangle::Rectangle()
 	: color_(std::make_unique<Color>())
 { }
 
-bool Rectangle::processEvent(const IInputPump::Event &event)
+bool Rectangle::processEvent([[maybe_unused]] const IInputPump::Event &event)
 {
 	// FIXME: maybe process something...
 	return false;

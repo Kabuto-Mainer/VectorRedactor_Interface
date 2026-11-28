@@ -5,6 +5,7 @@
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
+#include "StatusBar/IStatusBar.hpp"
 #include "UIFW/UIFW.hpp"
 #include <cassert>
 #include <memory>
@@ -52,7 +53,7 @@ void ToolBar::addTool(IToolManager::ATool::ID tool_id, IRenderer::TextureID text
 	node->addToolButton(tool_id, texture_id);
 }
 
-void ToolBar::removeTool(IToolManager::ATool::ID tool_id)
+void ToolBar::removeTool([[maybe_unused]] IToolManager::ATool::ID tool_id)
 {
 	ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "FIXME: %s is a stub", __func__);
 }
@@ -90,10 +91,14 @@ void ToolBar::Node::addToolButton(IToolManager::ATool::ID tool_id, IRenderer::Te
 			return;
 		}
 
+		IStatusBar *status_bar = nullptr;
+		auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
+		assert(error == ApplicationCore::Error::SUCCESS);
+		status_bar->print(IStatusBar::Status::WARNING, "selected tool with id = %d", tool_id);
 		ApplicationCore::log(ApplicationCore::LogLevel::OK, "selected tool with id = %d", tool_id);
 
 		IToolManager *tool_manager = nullptr;
-		ApplicationCore::Error error = ApplicationCore::instance().queryInterface(IID_TOOL_MANAGER, reinterpret_cast<void **>(&tool_manager));
+		error = ApplicationCore::instance().queryInterface(IID_TOOL_MANAGER, reinterpret_cast<void **>(&tool_manager));
 		assert(error == ApplicationCore::Error::SUCCESS);
 
 		tool_manager->setActiveTool(tool_id);
