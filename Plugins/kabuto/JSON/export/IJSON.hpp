@@ -187,8 +187,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::BOOL>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    bool getValue() const { return node_.asBool(); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    bool getValue() const
+    {
+        return node_.asBool();
+    }
 
 private:
     Json::Value node_;
@@ -198,8 +203,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::INT>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    int getValue() const { return node_.asInt(); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    int getValue() const
+    {
+        return node_.asInt();
+    }
 
 private:
     Json::Value node_;
@@ -209,8 +219,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::FLOAT>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    float getValue() const { return node_.asFloat(); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    float getValue() const
+    {
+        return node_.asFloat();
+    }
 
 private:
     Json::Value node_;
@@ -220,8 +235,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::DOUBLE>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    double getValue() const { return node_.asDouble(); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    double getValue() const
+    {
+        return node_.asDouble();
+    }
 
 private:
     Json::Value node_;
@@ -231,8 +251,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::STRING>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    std::string getValue() const { return node_.asString(); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    std::string getValue() const
+    {
+        return node_.asString();
+    }
 
 private:
     Json::Value node_;
@@ -242,8 +267,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::OBJECT>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    IJSON::Value getValue() const { return IJSON::Value(node_); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    IJSON::Value getValue() const
+    {
+        return IJSON::Value(node_);
+    }
 
 private:
     Json::Value node_;
@@ -253,8 +283,13 @@ template<>
 class IJSON::TypedValue<IJSON::TypeValue::ARRAY>
 {
 public:
-    explicit TypedValue(const Json::Value& node) : node_(node) {}
-    IJSON::Value getValue() const { return IJSON::Value(node_); }
+    explicit TypedValue(const Json::Value& node) : node_(node)
+    {
+    }
+    IJSON::Value getValue() const
+    {
+        return IJSON::Value(node_);
+    }
 
 private:
     Json::Value node_;
