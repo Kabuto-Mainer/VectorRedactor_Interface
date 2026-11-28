@@ -1,4 +1,5 @@
+.gitignore
 *.so
-*.dylib
-*.dSYM/
-.DS_Store
+app
+compile_flags.txt
+*.json

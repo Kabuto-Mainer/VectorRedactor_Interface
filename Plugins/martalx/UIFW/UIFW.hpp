@@ -31,6 +31,8 @@ class BlankWindow : public TWidget
 	public:
 		BlankWindow() = default;
 		explicit BlankWindow(const BoxF &box);
+		explicit BlankWindow(const IRenderer::Color &background);
+		BlankWindow(const BoxF &box, const IRenderer::Color &background);
 
 		void setBackground(const IRenderer::Color& background);
 
@@ -38,10 +40,10 @@ class BlankWindow : public TWidget
 		void render() override;
 
 	private:
-		IRenderer::Color background_ = IRenderer::Color::TRANSPARENT;
+		IRenderer::Color background_;
 };
 
-class Button : public TWidget
+class AButton : public TWidget
 {
 	public:
 		enum class State
@@ -51,8 +53,8 @@ class Button : public TWidget
 			PRESSED,
 		};
 
-		Button() = default;
-		explicit Button(const BoxF &box);
+		AButton() = default;
+		explicit AButton(const BoxF &box);
 
 		State state() const;
 		void connectOnPress(std::function<void()> callback);
@@ -67,7 +69,7 @@ class Button : public TWidget
 		Signal<> on_hover_;
 };
 
-class StandardButton : public Button
+class StandardButton : public AButton
 {
 	public:
 		explicit StandardButton(const Icon &icon);
@@ -98,10 +100,18 @@ class ToggleButton : public StandardButton
 
 class ASwitcher : public TWidget
 {
+	private:
+		std::optional<ID> toggled_button_;
+
 	protected:
 		Signal<ID> on_switch_;
 
+		ID addToggleButton(const BoxF &box, const Icon &icon);
+
 	public:
+		std::optional<ID> toggledButton() const;
+		void setToggledButton(std::optional<ID> button);
+
 		virtual ID addButton(const Icon &icon) = 0;
 		void connectOnSwitch(std::function<void(ID)> callback);
 
@@ -113,7 +123,6 @@ class HorizontalSwitcher : public ASwitcher
 {
 	private:
 		const Vec2F button_size_;
-		ID toggled_button_;
 
 	public:
 		explicit HorizontalSwitcher(const BoxF &top_left_button_box);
@@ -125,7 +134,6 @@ class VerticalSwitcher : public ASwitcher
 {
 	private:
 		const Vec2F button_size_;
-		ID toggled_button_;
 
 	public:
 		explicit VerticalSwitcher(const BoxF &top_left_button_box);
@@ -133,7 +141,7 @@ class VerticalSwitcher : public ASwitcher
 		ID addButton(const Icon &icon) override final;
 };
 
-class TexturedButton : public Button
+class TexturedButton : public AButton
 {
 	public:
 		struct Icons

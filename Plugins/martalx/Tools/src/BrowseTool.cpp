@@ -20,7 +20,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 	tool_manager->addTool(std::make_unique<Browse>());
 
 	IToolBar *toolbar = nullptr;
-	error = ApplicationCore::instance().queryInterface(IID_TOOLBAR, reinterpret_cast<void **>(&toolbar));
+	error = ApplicationCore::instance().queryInterface(IID_TOOL_BAR, reinterpret_cast<void **>(&toolbar));
 	if(error != ApplicationCore::Error::SUCCESS)
 	{
 		ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to requesting for ToolBar: %s", ApplicationCore::strError(error));

@@ -7,6 +7,7 @@
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
+#include "Palette/IPalette.hpp"
 #include "Shapes/RectangleShape.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "UIFW/UIFW.hpp"
@@ -30,7 +31,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 	tool_manager->addTool(std::make_unique<Rectangle>());
 
 	IToolBar *toolbar = nullptr;
-	error = ApplicationCore::instance().queryInterface(IID_TOOLBAR, reinterpret_cast<void **>(&toolbar));
+	error = ApplicationCore::instance().queryInterface(IID_TOOL_BAR, reinterpret_cast<void **>(&toolbar));
 	if(error != ApplicationCore::Error::SUCCESS)
 	{
 		ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to requesting for ToolBar: %s", ApplicationCore::strError(error));
@@ -63,13 +64,18 @@ bool Rectangle::processEvent(const IInputPump::Event &event)
 		auto rectangle = std::make_unique<Shapes::Rectangle>();
 		rectangle->setScaling(INITIAL_SIZE);
 		rectangle->setTranslation(event_mouse.cursorPos());
+
 		Components::AComponent *color = nullptr;
 		rectangle->queryComponent(Components::ID_COLOR, &color);
-		// FIXME: add pallete
-		static_cast<Components::Color *>(color)->setColor(IRenderer::Color::GREEN);
+
+		IPalette *palette = nullptr;
+		auto error = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void **>(&palette));
+		assert(error == ApplicationCore::Error::SUCCESS);
+
+		static_cast<Components::Color *>(color)->setColor(palette->color());
 
 		IDocument *document = nullptr;
-		ApplicationCore::Error error = ApplicationCore::instance().queryInterface(IID_IDOCUMENT, reinterpret_cast<void **>(&document));
+		error = ApplicationCore::instance().queryInterface(IID_IDOCUMENT, reinterpret_cast<void **>(&document));
 		assert(error == ApplicationCore::Error::SUCCESS);
 
 		document->addShape(std::move(rectangle));

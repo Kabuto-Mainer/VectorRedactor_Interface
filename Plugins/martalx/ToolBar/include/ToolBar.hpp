@@ -32,10 +32,7 @@ class ToolBar final : public IToolBar
 class ToolBar::Node final : public UIFW::BlankWindow
 {
 	private:
-		static constexpr auto BACKGROUND = IRenderer::Color::GRAY;
 		// ISSUE: constexpr Vec2F, BoxF
-		inline static const auto TOP_LEFT_BUTTON_SIZE = BoxF { 0, 0, 50.0F, 50.0F };
-
 		ID switcher_id_;
 
 	public:

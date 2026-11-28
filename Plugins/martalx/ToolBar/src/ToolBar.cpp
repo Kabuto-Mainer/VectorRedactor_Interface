@@ -1,6 +1,7 @@
 #include "ToolBar.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
+#include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
@@ -14,7 +15,7 @@ using namespace MartAlx;
 
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
-	ApplicationCore::Error error = ApplicationCore::instance().registerInterface(IID_TOOLBAR, reinterpret_cast<void **>(&ToolBar::instance()));
+	ApplicationCore::Error error = ApplicationCore::instance().registerInterface(IID_TOOL_BAR, reinterpret_cast<void *>(&ToolBar::instance()));
 	if(error != ApplicationCore::Error::SUCCESS)
 	{
 		ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to load ToolBar: %s", ApplicationCore::strError(error));
@@ -59,12 +60,11 @@ void ToolBar::removeTool(IToolManager::ATool::ID tool_id)
 /* ToolBar::Node */
 
 ToolBar::Node::Node()
+	: BlankWindow(BoxF(0, 0, 50, 50), IRenderer::Color::GRAY)
 {
-	setBackground(BACKGROUND);
 
-	auto switcher = std::make_unique<UIFW::VerticalSwitcher>(TOP_LEFT_BUTTON_SIZE);
+	auto switcher = std::make_unique<UIFW::VerticalSwitcher>(BoxF(box().size()));
 	switcher_id_ = switcher->id();
-	setBox(switcher->box());
 
 	addChild(std::move(switcher));
 }

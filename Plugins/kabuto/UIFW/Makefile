@@ -11,7 +11,7 @@ ifeq ($(UNAME_S),Darwin)
 	LDFLAGS := -dynamiclib -undefined dynamic_lookup
 else
 	TARGET  := $(BASE_NAME).so
-	LDFLAGS := -shared
+	LDFLAGS := -ljsoncpp -shared
 endif
 
 all: $(TARGET)

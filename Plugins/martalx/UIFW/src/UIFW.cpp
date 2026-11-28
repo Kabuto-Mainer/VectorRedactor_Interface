@@ -61,10 +61,19 @@ void Icon::render(const BoxF& box) const
 
 /* BlankWindow */
 
-BlankWindow::BlankWindow(const BoxF &box)
+BlankWindow::BlankWindow(const BoxF &box, const IRenderer::Color &background)
+	: background_(background)
 {
 	setBox(box);
 }
+
+BlankWindow::BlankWindow(const BoxF &box)
+	: BlankWindow(box, IRenderer::Color::TRANSPARENT)
+{ }
+
+BlankWindow::BlankWindow(const IRenderer::Color &background)
+	: BlankWindow(BoxF {}, background)
+{ }
 
 void BlankWindow::setBackground(const IRenderer::Color& background)
 {
@@ -88,19 +97,19 @@ void BlankWindow::render()
 	renderChildren();
 }
 
-/* Button */
+/* AButton */
 
-Button::Button(const BoxF &box)
+AButton::AButton(const BoxF &box)
 {
 	setBox(box);
 }
 
-Button::State Button::state() const
+AButton::State AButton::state() const
 {
 	return state_;
 }
 
-bool Button::processEvent(const IInputPump::Event& event)
+bool AButton::processEvent(const IInputPump::Event& event)
 {
 	if (processEventChildren(event))
 	{
@@ -185,12 +194,12 @@ bool Button::processEvent(const IInputPump::Event& event)
 	return false;
 }
 
-void Button::connectOnPress(std::function<void()> callback)
+void AButton::connectOnPress(std::function<void()> callback)
 {
 	on_press_.subscribe(callback);
 }
 
-void Button::connectOnHover(std::function<void ()> callback)
+void AButton::connectOnHover(std::function<void ()> callback)
 {
 	on_hover_.subscribe(callback);
 }
@@ -268,6 +277,40 @@ void ToggleButton::render()
 
 /* ASwitcher */
 
+AButton::ID ASwitcher::addToggleButton(const BoxF &box, const Icon &icon)
+{
+	auto button = std::make_unique<ToggleButton>(box, icon);
+	const auto button_id = button->id();
+
+	auto on_press = [this, button_id]() -> void
+	{
+		toggled_button_ = button_id;
+		on_switch_(button_id);
+	};
+	button->connectOnPress(on_press);
+
+	auto is_toggled = [this, button_id]() -> bool
+	{
+		return button_id == toggled_button_;
+	};
+	button->connectIsToggled(is_toggled);
+
+	addChild(std::move(button));
+	return button_id;
+}
+
+std::optional<AButton::ID> ASwitcher::toggledButton() const
+{
+	return toggled_button_;
+}
+
+void ASwitcher::setToggledButton(std::optional<ID> button)
+{
+	assert(!button.has_value() || findChild(*button) != nullptr);
+
+	toggled_button_ = button;
+}
+
 void ASwitcher::connectOnSwitch(std::function<void (ID)> callback)
 {
 	on_switch_.subscribe(callback);
@@ -291,30 +334,15 @@ HorizontalSwitcher::HorizontalSwitcher(const BoxF &top_left_button_box)
 	setBox(BoxF { top_left_button_box.topLeft(), top_left_button_box.bottomLeft() });
 }
 
-Button::ID HorizontalSwitcher::addButton(const Icon &icon)
+AButton::ID HorizontalSwitcher::addButton(const Icon &icon)
 {
-	auto button = std::make_unique<ToggleButton>(BoxF { box().topRight(), box().topRight() + button_size_ }, icon);
-	const auto button_id = button->id();
+	const auto button_box = BoxF(box().size().x(), 0, box().size().x() + button_size_.x(), box().size().y());
 
 	auto new_box = box();
 	new_box.setRight(box().right() + button_size_.x());
 	setBox(std::move(new_box));
 
-	auto on_press = [this, button_id]() -> void
-	{
-		toggled_button_ = button_id;
-		on_switch_(button_id);
-	};
-	button->connectOnPress(on_press);
-
-	auto is_toggled = [this, button_id]() -> bool
-	{
-		return button_id == toggled_button_;
-	};
-	button->connectIsToggled(is_toggled);
-
-	addChild(std::move(button));
-	return button_id;
+	return addToggleButton(button_box, icon);
 }
 
 /* VerticalSwitcher */
@@ -325,30 +353,15 @@ VerticalSwitcher::VerticalSwitcher(const BoxF &top_left_button_box)
 	setBox(BoxF { top_left_button_box.topLeft(), top_left_button_box.topRight() });
 }
 
-Button::ID VerticalSwitcher::addButton(const Icon &icon)
+AButton::ID VerticalSwitcher::addButton(const Icon &icon)
 {
-	auto button = std::make_unique<ToggleButton>(BoxF { box().bottomLeft(), box().bottomLeft() + button_size_ }, icon);
-	const auto button_id = button->id();
+	const auto button_box = BoxF(0, box().size().y(), box().size().x(), box().size().y() + button_size_.y());
 
 	auto new_box = box();
 	new_box.setBottom(box().bottom() + button_size_.y());
 	setBox(std::move(new_box));
 
-	auto on_press = [this, button_id]() -> void
-	{
-		toggled_button_ = button_id;
-		on_switch_(button_id);
-	};
-	button->connectOnPress(on_press);
-
-	auto is_toggled = [this, button_id]() -> bool
-	{
-		return button_id == toggled_button_;
-	};
-	button->connectIsToggled(is_toggled);
-
-	addChild(std::move(button));
-	return button_id;
+	return addToggleButton(button_box, icon);
 }
 
 /* TexturedButton */
