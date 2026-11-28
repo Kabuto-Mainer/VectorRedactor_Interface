@@ -6,13 +6,16 @@
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/IUIFramework.hpp"
+#include "kabuto/SDL3Engine/export/IRendererClip.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <json/json.h>
 #include <list>
 #include <memory>
@@ -64,6 +67,11 @@ struct Style
     float        menu_item_height   = 28.0F;
     float        pool_gap           = 4.0F;
     float        pool_drag_edge     = 2.0F;
+    float        scrollbar_width    = 12.0F;
+    float        scrollbar_min_thumb = 24.0F;
+    float        scroll_step        = 24.0F;
+    float        focus_border_width = 2.0F;
+    float        caret_width        = 2.0F;
     PaletteStyle palette;
 };
 
@@ -220,6 +228,7 @@ struct RenderContext
     const Style*                     style   = nullptr;
     std::optional<IRenderer::FontID> font;
     mutable IRenderer*               renderer = nullptr;
+    mutable IRendererClip*           clip     = nullptr;
 };
 
 BoxF makeBox(const Vec2F& pos, const Vec2F& size)
@@ -305,6 +314,15 @@ public:
     std::unique_ptr<ButtonPool>   create(ButtonPoolDescription& description) override;
     std::unique_ptr<SwitcherPool> create(SwitcherPoolDescription& description) override;
     std::unique_ptr<WindowMenu>   create(WindowMenuDescription& description) override;
+
+    std::unique_ptr<Label>       create(LabelDescription& description) override;
+    std::unique_ptr<TextField>   create(TextFieldDescription& description) override;
+    std::unique_ptr<TextArea>    create(TextAreaDescription& description) override;
+    std::unique_ptr<ScrollView>  create(ScrollViewDescription& description) override;
+    std::unique_ptr<ScrollBar>   create(ScrollBarDescription& description) override;
+    std::unique_ptr<Slider>      create(SliderDescription& description) override;
+    std::unique_ptr<Checkbox>    create(CheckboxDescription& description) override;
+    std::unique_ptr<ProgressBar> create(ProgressBarDescription& description) override;
 
     void registryTheme(const std::string& name, const IRenderer::Color& primary, const IRenderer::Color& secondary,
                        const IRenderer::Color& neutral, const IRenderer::Color& accent,
@@ -491,6 +509,11 @@ void readLayoutConfig(const Json::Value& root, const std::filesystem::path& path
     readFloatField(*layout, "menu_item_height", style.menu_item_height, path, 0.0F, 10'000.0F);
     readFloatField(*layout, "pool_gap", style.pool_gap, path, 0.0F, 10'000.0F);
     readFloatField(*layout, "pool_drag_edge", style.pool_drag_edge, path, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scrollbar_width", style.scrollbar_width, path, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scrollbar_min_thumb", style.scrollbar_min_thumb, path, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scroll_step", style.scroll_step, path, 0.0F, 10'000.0F);
+    readFloatField(*layout, "focus_border_width", style.focus_border_width, path, 0.0F, 10'000.0F);
+    readFloatField(*layout, "caret_width", style.caret_width, path, 0.0F, 10'000.0F);
 }
 
 void readPaletteConfig(const Json::Value& root, const std::filesystem::path& path, PaletteStyle& palette)
@@ -659,9 +682,132 @@ IRenderer* acquireRenderer(const RenderContext& context)
     return context.renderer;
 }
 
+IRendererClip* queryRendererClip()
+{
+    IRendererClip* clip = nullptr;
+    if (ApplicationCore::instance().queryInterface(IID_RENDERER_CLIP, reinterpret_cast<void**>(&clip)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return clip;
+}
+
+IRendererClip* acquireClip(const RenderContext& context)
+{
+    if (context.clip == nullptr)
+    {
+        context.clip = queryRendererClip();
+    }
+    return context.clip;
+}
+
 const IInputPump::EventMouse* asMouse(const IInputPump::Event& event)
 {
     return std::get_if<IInputPump::EventMouse>(&event);
+}
+
+const IInputPump::EventKeyboard* asKeyboard(const IInputPump::Event& event)
+{
+    return std::get_if<IInputPump::EventKeyboard>(&event);
+}
+
+bool hasShift(const IInputPump::EventKeyboard& key)
+{
+    using Modifier = IInputPump::EventKeyboard::Modifier;
+    auto& key_ref  = const_cast<IInputPump::EventKeyboard&>(key);
+    return key_ref.hasModifiers(Modifier::LEFT_SHIFT) || key_ref.hasModifiers(Modifier::RIGHT_SHIFT);
+}
+
+/* Клавиша -> ASCII-символ. В IInputPump нет символьного ввода, поэтому текст
+ * набирается по кодам клавиш и модификатору Shift (только ASCII/раскладка US). */
+std::optional<char> keyToChar(IInputPump::EventKeyboard::Key key, bool shift)
+{
+    using Key = IInputPump::EventKeyboard::Key;
+    const int code = static_cast<int>(key);
+
+    if (code >= static_cast<int>(Key::A) && code <= static_cast<int>(Key::Z))
+    {
+        const char base = shift ? 'A' : 'a';
+        return static_cast<char>(base + (code - static_cast<int>(Key::A)));
+    }
+    if (code >= static_cast<int>(Key::NUM_1) && code <= static_cast<int>(Key::NUM_0))
+    {
+        static constexpr char LOWER[] = "1234567890";
+        static constexpr char UPPER[] = "!@#$%^&*()";
+        const int             index  = code - static_cast<int>(Key::NUM_1);
+        return shift ? UPPER[index] : LOWER[index];
+    }
+
+    switch (key)
+    {
+        case Key::SPACE:       return ' ';
+        case Key::MINUS:       return shift ? '_' : '-';
+        case Key::EQUALS:      return shift ? '+' : '=';
+        case Key::LEFTBRACKET: return shift ? '{' : '[';
+        case Key::RIGHTBRACKET: return shift ? '}' : ']';
+        case Key::BACKSLASH:   return shift ? '|' : '\\';
+        case Key::NONUSHASH:   return shift ? '~' : '#';
+        case Key::SEMICOLON:   return shift ? ':' : ';';
+        case Key::APOSTROPHE:  return shift ? '"' : '\'';
+        case Key::COMMA:       return shift ? '<' : ',';
+        case Key::PERIOD:      return shift ? '>' : '.';
+        case Key::SLASH:       return shift ? '?' : '/';
+        default:               return std::nullopt;
+    }
+}
+
+/* Перемещение по UTF-8 кодовым точкам (ввод ASCII, но исходный текст может
+ * быть произвольным UTF-8). */
+std::size_t nextCodepoint(const std::string& text, std::size_t index)
+{
+    if (index >= text.size())
+    {
+        return text.size();
+    }
+    std::size_t cursor = index + 1;
+    while (cursor < text.size() && (static_cast<unsigned char>(text[cursor]) & 0xC0U) == 0x80U)
+    {
+        ++cursor;
+    }
+    return cursor;
+}
+
+std::size_t prevCodepoint(const std::string& text, std::size_t index)
+{
+    if (index == 0)
+    {
+        return 0;
+    }
+    std::size_t cursor = index - 1;
+    while (cursor > 0 && (static_cast<unsigned char>(text[cursor]) & 0xC0U) == 0x80U)
+    {
+        --cursor;
+    }
+    return cursor;
+}
+
+std::size_t codepointCount(const std::string& text)
+{
+    std::size_t count = 0;
+    for (const unsigned char character : text)
+    {
+        if ((character & 0xC0U) != 0x80U)
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+std::size_t codepointToByteIndex(const std::string& text, std::size_t codepoint)
+{
+    std::size_t index = 0;
+    for (std::size_t count = 0; count < codepoint && index < text.size(); ++count)
+    {
+        index = nextCodepoint(text, index);
+    }
+    return index;
 }
 
 std::optional<IRenderer::TextureID> loadIcon(const std::optional<IUIFramework::Icon>& icon)
@@ -780,6 +926,26 @@ void drawControlContent(IRenderer* renderer, const RenderContext& context,
     {
         drawControlText(renderer, context, *text, color, box);
     }
+}
+
+void drawTextAligned(IRenderer* renderer, const RenderContext& context, const std::string& text,
+                     const IRenderer::Color& color, const BoxF& box, IRenderer::TextHAlign h_align,
+                     IRenderer::TextWAlign w_align, bool wrap,
+                     IRenderer::TextOverflowAction overflow = IRenderer::TextOverflowAction::TAILREPLACE)
+{
+    if (!context.font || text.empty())
+    {
+        return;
+    }
+    renderer->renderText(color, box, text,
+                         IRenderer::TextFormat{.font            = *context.font,
+                                               .font_size       = context.style->font_size,
+                                               .overflow_action = overflow,
+                                               .h_align         = h_align,
+                                               .w_align         = w_align,
+                                               .padding         = context.style->padding,
+                                               .line_spacing    = 0.0F,
+                                               .wrap            = wrap});
 }
 
 BoxF layoutPool(std::list<std::unique_ptr<TObject>>& children, const BoxF& bounds, IUIFramework::Direction direction,
@@ -1042,6 +1208,30 @@ bool processDrag(TWidget& widget, DragState& state, const IInputPump::Event& eve
     }
 }
 
+/* Управление фокусом клавиатуры.
+ *
+ * События клавиатуры не имеют координат и распространяются по дереву виджетов,
+ * поэтому фокус хранится глобально внутри UIFW. Фокусируемые виджеты
+ * регистрируют себя в порядке создания — это же задаёт порядок обхода по Tab. */
+class FocusManager
+{
+public:
+    static void focus(TWidget* widget);
+    static void clear();
+    static TWidget* focused();
+
+    static void registerWidget(TWidget* widget);
+    static void unregisterWidget(TWidget* widget);
+
+    static void cycle(bool backward);
+
+private:
+    static TWidget*              focused_;
+    static std::vector<TWidget*> order_;
+};
+
+bool isFocusableEnabled(const TWidget& widget);
+
 class ButtonObject final : public IUIFramework::Button
 {
 public:
@@ -1082,9 +1272,11 @@ inline bool ButtonObject::processEvent(const IInputPump::Event& event)
     switch (press_.process(globalBounds(*this), event))
     {
         case PressResult::CLICKED:
+            FocusManager::clear();
             runAction(on_press_);
             return true;
         case PressResult::CONSUMED:
+            FocusManager::clear();
             return true;
         default:
             return false;
@@ -1176,6 +1368,7 @@ inline bool SwitcherObject::processEvent(const IInputPump::Event& event)
     switch (press_.process(globalBounds(*this), event))
     {
         case PressResult::CLICKED:
+            FocusManager::clear();
             if (auto* pool = dynamic_cast<SwitcherPoolObject*>(parent()))
             {
                 pool->select(*this);
@@ -1190,6 +1383,7 @@ inline bool SwitcherObject::processEvent(const IInputPump::Event& event)
             }
             return true;
         case PressResult::CONSUMED:
+            FocusManager::clear();
             return true;
         default:
             return false;
@@ -1700,6 +1894,1464 @@ inline void WindowMenuObject::render()
     renderChildren();
 }
 
+/* ===================== Новые виджеты ===================== */
+
+class LabelObject final : public IUIFramework::Label
+{
+public:
+    LabelObject(const RenderContext& context, const BoxF& bounds, std::string text, IUIFramework::Role role,
+                bool wrap) :
+        context_(context), text_(std::move(text)), role_(role), wrap_(wrap)
+    {
+        setBox(bounds);
+    }
+
+    bool processEvent(const IInputPump::Event& event) override
+    {
+        (void)event;
+        return false;
+    }
+
+    void render() override
+    {
+        IRenderer* renderer = acquireRenderer(context_);
+        if (!renderer)
+        {
+            return;
+        }
+        const Palette palette = context_.theme->palette(role_);
+        drawTextAligned(renderer, context_, text_, palette.text, globalBounds(*this), IRenderer::TextHAlign::LEFT,
+                        IRenderer::TextWAlign::CENTER, wrap_);
+    }
+
+    void setText(const std::string& text) override { text_ = text; }
+
+private:
+    const RenderContext& context_;
+    std::string          text_;
+    IUIFramework::Role   role_;
+    bool                 wrap_;
+};
+
+class TextFieldObject final : public IUIFramework::TextField
+{
+public:
+    TextFieldObject(const RenderContext& context, const BoxF& bounds, std::string text, std::string placeholder,
+                    IUIFramework::Role role, std::size_t max_length,
+                    std::function<void(const std::string&)> on_change, std::function<void(const std::string&)> on_submit) :
+        context_(context),
+        text_(std::move(text)),
+        placeholder_(std::move(placeholder)),
+        role_(role),
+        max_length_(max_length),
+        on_change_(std::move(on_change)),
+        on_submit_(std::move(on_submit))
+    {
+        setBox(bounds);
+        caret_ = text_.size();
+        FocusManager::registerWidget(this);
+        parent_ = parent();
+    }
+
+    ~TextFieldObject() override { FocusManager::unregisterWidget(this); }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+    const std::string& text() const override { return text_; }
+
+    void setText(const std::string& text) override
+    {
+        text_  = text;
+        caret_ = std::min(caret_, text_.size());
+        if (on_change_)
+        {
+            on_change_(text_);
+        }
+    }
+
+    void setEnabled(bool enabled) override
+    {
+        if (!enabled)
+        {
+            if (FocusManager::focused() == this)
+            {
+                FocusManager::clear();
+            }
+            press_.reset();
+        }
+        enabled_ = enabled;
+    }
+
+    bool isEnabled() const override { return enabled_; }
+
+private:
+    std::size_t caretForCursor(float cursor_x) const;
+
+    const RenderContext&                 context_;
+    std::string                          text_;
+    std::string                          placeholder_;
+    IUIFramework::Role                   role_;
+    std::size_t                          max_length_;
+    std::function<void(const std::string&)> on_change_;
+    std::function<void(const std::string&)> on_submit_;
+    PressTracker                         press_;
+    bool                                 enabled_ = true;
+    std::size_t                          caret_   = 0;
+    TObject*                             parent_  = nullptr;
+};
+
+inline std::size_t TextFieldObject::caretForCursor(float cursor_x) const
+{
+    const BoxF  bounds     = globalBounds(*this);
+    const float pad        = context_.style->padding;
+    const float char_width = static_cast<float>(context_.style->font_size) * context_.style->text_width_factor;
+    const float dx         = cursor_x - (bounds.left() + pad);
+
+    std::size_t codepoints = 0;
+    if (char_width > 0.0F)
+    {
+        codepoints = static_cast<std::size_t>(std::max(0.0F, std::round(dx / char_width)));
+    }
+    codepoints = std::min(codepoints, codepointCount(text_));
+    return codepointToByteIndex(text_, codepoints);
+}
+
+inline bool TextFieldObject::processEvent(const IInputPump::Event& event)
+{
+    if (parent() != parent_)
+    {
+        parent_ = parent();
+        press_.reset();
+    }
+    if (!enabled_)
+    {
+        return false;
+    }
+
+    if (const IInputPump::EventMouse* mouse = asMouse(event))
+    {
+        const BoxF bounds = globalBounds(*this);
+        switch (press_.process(bounds, event))
+        {
+            case PressResult::CONSUMED:
+                FocusManager::focus(this);
+                caret_ = caretForCursor(mouse->cursorPos().x());
+                return true;
+            case PressResult::CLICKED:
+                return true;
+            default:
+                if (mouse->type() == IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING &&
+                    FocusManager::focused() == this)
+                {
+                    FocusManager::clear();
+                }
+                return false;
+        }
+    }
+
+    const IInputPump::EventKeyboard* key = asKeyboard(event);
+    if (key == nullptr || key->type() != IInputPump::EventKeyboard::Type::KEY_DOWN)
+    {
+        return false;
+    }
+    if (FocusManager::focused() != this)
+    {
+        return false;
+    }
+
+    using Key = IInputPump::EventKeyboard::Key;
+    const auto notify = [this]()
+    {
+        if (on_change_)
+        {
+            on_change_(text_);
+        }
+    };
+
+    switch (key->key())
+    {
+        case Key::TAB:
+            FocusManager::cycle(hasShift(*key));
+            return true;
+        case Key::BACKSPACE:
+            if (caret_ > 0)
+            {
+                const std::size_t start = prevCodepoint(text_, caret_);
+                text_.erase(start, caret_ - start);
+                caret_ = start;
+                notify();
+            }
+            return true;
+        case Key::DEL:
+            if (caret_ < text_.size())
+            {
+                text_.erase(caret_, nextCodepoint(text_, caret_) - caret_);
+                notify();
+            }
+            return true;
+        case Key::HOME:
+            caret_ = 0;
+            return true;
+        case Key::END:
+            caret_ = text_.size();
+            return true;
+        case Key::LEFT:
+            caret_ = prevCodepoint(text_, caret_);
+            return true;
+        case Key::RIGHT:
+            caret_ = nextCodepoint(text_, caret_);
+            return true;
+        case Key::ENTER:
+            if (on_submit_)
+            {
+                on_submit_(text_);
+            }
+            return true;
+        case Key::ESC:
+            FocusManager::clear();
+            return true;
+        default:
+            break;
+    }
+
+    const std::optional<char> character = keyToChar(key->key(), hasShift(*key));
+    if (!character)
+    {
+        return false;
+    }
+    if (max_length_ != 0 && text_.size() >= max_length_)
+    {
+        return true;
+    }
+    text_.insert(caret_, 1, *character);
+    ++caret_;
+    notify();
+    return true;
+}
+
+inline void TextFieldObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    const bool    focused = FocusManager::focused() == this;
+    const float   pad     = context_.style->padding;
+
+    drawPanel(renderer, press_.background(palette.surface, palette), palette.border, bounds);
+
+    const IRenderer::Color text_color = enabled_ ? palette.text : palette.border;
+    if (!text_.empty())
+    {
+        drawTextAligned(renderer, context_, text_, text_color, bounds, IRenderer::TextHAlign::LEFT,
+                        IRenderer::TextWAlign::CENTER, false);
+    }
+    else if (!placeholder_.empty())
+    {
+        drawTextAligned(renderer, context_, placeholder_, palette.border, bounds, IRenderer::TextHAlign::LEFT,
+                        IRenderer::TextWAlign::CENTER, false);
+    }
+
+    if (focused && enabled_)
+    {
+        const float char_width = static_cast<float>(context_.style->font_size) * context_.style->text_width_factor;
+        const std::size_t cp_before = codepointCount(text_.substr(0, caret_));
+        const float caret_x = bounds.left() + pad + static_cast<float>(cp_before) * char_width;
+        const float caret_w = std::max(1.0F, context_.style->caret_width);
+        if (caret_x + caret_w <= bounds.right() - pad)
+        {
+            const BoxF caret_box = makeBox(Vec2F(caret_x, bounds.top() + pad),
+                                           Vec2F(caret_w, bounds.size().y() - 2.0F * pad));
+            renderer->renderRect(palette.text, caret_box, NO_ANGLE);
+        }
+    }
+
+    if (focused)
+    {
+        renderer->renderRectLines(context_.theme->accent, insetBox(bounds, -context_.style->focus_border_width),
+                                  NO_ANGLE);
+    }
+}
+
+void moveCaretLine(const std::string& text, std::size_t& caret, int delta)
+{
+    std::size_t line_start = 0;
+    std::size_t line_end   = text.size();
+
+    for (std::size_t i = 0; i < caret; ++i)
+    {
+        if (text[i] == '\n')
+        {
+            line_start = i + 1;
+        }
+    }
+    const std::size_t newline = text.find('\n', line_start);
+    if (newline != std::string::npos)
+    {
+        line_end = newline;
+    }
+    const std::size_t column = codepointCount(text.substr(line_start, caret - line_start));
+
+    if (delta < 0)
+    {
+        if (line_start == 0)
+        {
+            caret = 0;
+            return;
+        }
+        const std::size_t prev_end = line_start - 1;
+        if (prev_end == 0)
+        {
+            caret = 0;
+            return;
+        }
+        const std::size_t pos      = text.rfind('\n', prev_end - 1);
+        const std::size_t prev_start = (pos == std::string::npos) ? 0 : pos + 1;
+        const std::string line       = text.substr(prev_start, prev_end - prev_start);
+        caret                        = prev_start + codepointToByteIndex(line, std::min(column, codepointCount(line)));
+    }
+    else
+    {
+        if (line_end >= text.size())
+        {
+            caret = text.size();
+            return;
+        }
+        const std::size_t next_start = line_end + 1;
+        const std::size_t next_newline = text.find('\n', next_start);
+        const std::size_t next_end = (next_newline == std::string::npos) ? text.size() : next_newline;
+        const std::string line     = text.substr(next_start, next_end - next_start);
+        caret = next_start + codepointToByteIndex(line, std::min(column, codepointCount(line)));
+    }
+}
+
+class TextAreaObject final : public IUIFramework::TextArea
+{
+public:
+    TextAreaObject(const RenderContext& context, const BoxF& bounds, std::string text, std::string placeholder,
+                   IUIFramework::Role role, std::function<void(const std::string&)> on_change) :
+        context_(context), text_(std::move(text)), placeholder_(std::move(placeholder)), role_(role),
+        on_change_(std::move(on_change))
+    {
+        setBox(bounds);
+        caret_ = text_.size();
+        FocusManager::registerWidget(this);
+        parent_ = parent();
+    }
+
+    ~TextAreaObject() override { FocusManager::unregisterWidget(this); }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+    const std::string& text() const override { return text_; }
+
+    void setText(const std::string& text) override
+    {
+        text_  = text;
+        caret_ = std::min(caret_, text_.size());
+        clampScroll();
+        if (on_change_)
+        {
+            on_change_(text_);
+        }
+    }
+
+    void setEnabled(bool enabled) override
+    {
+        if (!enabled && FocusManager::focused() == this)
+        {
+            FocusManager::clear();
+        }
+        enabled_ = enabled;
+    }
+
+    bool isEnabled() const override { return enabled_; }
+
+private:
+    float contentHeight() const;
+    void  clampScroll();
+    void  ensureCaretVisible();
+
+    const RenderContext&                 context_;
+    std::string                          text_;
+    std::string                          placeholder_;
+    IUIFramework::Role                   role_;
+    std::function<void(const std::string&)> on_change_;
+    PressTracker                         press_;
+    bool                                 enabled_ = true;
+    std::size_t                          caret_   = 0;
+    float                                scroll_offset_ = 0.0F;
+    TObject*                             parent_  = nullptr;
+};
+
+inline float TextAreaObject::contentHeight() const
+{
+    std::size_t lines = 1;
+    for (const char character : text_)
+    {
+        if (character == '\n')
+        {
+            ++lines;
+        }
+    }
+    return static_cast<float>(lines) * static_cast<float>(context_.style->font_size);
+}
+
+inline void TextAreaObject::clampScroll()
+{
+    const float inner_height = std::max(0.0F, globalBounds(*this).size().y() - 2.0F * context_.style->padding);
+    scroll_offset_ = std::clamp(scroll_offset_, 0.0F, std::max(0.0F, contentHeight() - inner_height));
+}
+
+inline void TextAreaObject::ensureCaretVisible()
+{
+    std::size_t line = 0;
+    for (std::size_t i = 0; i < caret_; ++i)
+    {
+        if (text_[i] == '\n')
+        {
+            ++line;
+        }
+    }
+    const BoxF  bounds  = globalBounds(*this);
+    const float pad     = context_.style->padding;
+    const float line_h  = static_cast<float>(context_.style->font_size);
+    const float inner_top = bounds.top() + pad;
+    const float inner_bottom = bounds.bottom() - pad;
+    const float caret_y = inner_top - scroll_offset_ + static_cast<float>(line) * line_h;
+
+    if (caret_y < inner_top)
+    {
+        scroll_offset_ -= inner_top - caret_y;
+    }
+    if (caret_y + line_h > inner_bottom)
+    {
+        scroll_offset_ += caret_y + line_h - inner_bottom;
+    }
+    clampScroll();
+}
+
+inline bool TextAreaObject::processEvent(const IInputPump::Event& event)
+{
+    if (parent() != parent_)
+    {
+        parent_ = parent();
+        press_.reset();
+    }
+    if (!enabled_)
+    {
+        return false;
+    }
+
+    if (const IInputPump::EventMouse* mouse = asMouse(event))
+    {
+        const BoxF bounds = globalBounds(*this);
+
+        if (mouse->type() == IInputPump::EventMouse::Type::WHEEL_FORWARD ||
+            mouse->type() == IInputPump::EventMouse::Type::WHEEL_BACKWARD)
+        {
+            if (!bounds.contains(mouse->cursorPos()))
+            {
+                return false;
+            }
+            const float step = context_.style->scroll_step;
+            scroll_offset_ += mouse->type() == IInputPump::EventMouse::Type::WHEEL_FORWARD ? -step : step;
+            clampScroll();
+            return true;
+        }
+
+        switch (press_.process(bounds, event))
+        {
+            case PressResult::CONSUMED:
+                FocusManager::focus(this);
+                return true;
+            case PressResult::CLICKED:
+                return true;
+            default:
+                if (mouse->type() == IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING &&
+                    FocusManager::focused() == this)
+                {
+                    FocusManager::clear();
+                }
+                return false;
+        }
+    }
+
+    const IInputPump::EventKeyboard* key = asKeyboard(event);
+    if (key == nullptr || key->type() != IInputPump::EventKeyboard::Type::KEY_DOWN)
+    {
+        return false;
+    }
+    if (FocusManager::focused() != this)
+    {
+        return false;
+    }
+
+    using Key = IInputPump::EventKeyboard::Key;
+    const auto notify = [this]()
+    {
+        if (on_change_)
+        {
+            on_change_(text_);
+        }
+    };
+
+    switch (key->key())
+    {
+        case Key::TAB:
+            FocusManager::cycle(hasShift(*key));
+            return true;
+        case Key::BACKSPACE:
+            if (caret_ > 0)
+            {
+                const std::size_t start = prevCodepoint(text_, caret_);
+                text_.erase(start, caret_ - start);
+                caret_ = start;
+                notify();
+                clampScroll();
+            }
+            return true;
+        case Key::DEL:
+            if (caret_ < text_.size())
+            {
+                text_.erase(caret_, nextCodepoint(text_, caret_) - caret_);
+                notify();
+            }
+            return true;
+        case Key::ENTER:
+            text_.insert(caret_, 1, '\n');
+            ++caret_;
+            notify();
+            ensureCaretVisible();
+            return true;
+        case Key::HOME:
+        {
+            const std::size_t newline = text_.rfind('\n', caret_ > 0 ? caret_ - 1 : std::string::npos);
+            caret_ = (newline == std::string::npos) ? 0 : newline + 1;
+            return true;
+        }
+        case Key::END:
+        {
+            const std::size_t newline = text_.find('\n', caret_);
+            caret_ = (newline == std::string::npos) ? text_.size() : newline;
+            return true;
+        }
+        case Key::LEFT:
+            caret_ = prevCodepoint(text_, caret_);
+            return true;
+        case Key::RIGHT:
+            caret_ = nextCodepoint(text_, caret_);
+            return true;
+        case Key::UP:
+            moveCaretLine(text_, caret_, -1);
+            ensureCaretVisible();
+            return true;
+        case Key::DOWN:
+            moveCaretLine(text_, caret_, +1);
+            ensureCaretVisible();
+            return true;
+        case Key::ESC:
+            FocusManager::clear();
+            return true;
+        default:
+            break;
+    }
+
+    const std::optional<char> character = keyToChar(key->key(), hasShift(*key));
+    if (!character)
+    {
+        return false;
+    }
+    text_.insert(caret_, 1, *character);
+    ++caret_;
+    notify();
+    ensureCaretVisible();
+    return true;
+}
+
+inline void TextAreaObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    const bool    focused = FocusManager::focused() == this;
+    const float   pad     = context_.style->padding;
+
+    drawPanel(renderer, press_.background(palette.surface, palette), palette.border, bounds);
+
+    const BoxF inner = insetBox(bounds, pad);
+    IRendererClip* clip = acquireClip(context_);
+
+    const IRenderer::Color text_color = enabled_ ? palette.text : palette.border;
+    if (!text_.empty())
+    {
+        const BoxF text_box = makeBox(Vec2F(inner.left(), inner.top() - scroll_offset_), inner.size());
+        if (clip)
+        {
+            clip->pushClip(inner);
+            drawTextAligned(renderer, context_, text_, text_color, text_box, IRenderer::TextHAlign::LEFT,
+                            IRenderer::TextWAlign::TOP, false, IRenderer::TextOverflowAction::CUTBYBOX);
+            clip->popClip();
+        }
+        else
+        {
+            drawTextAligned(renderer, context_, text_, text_color, inner, IRenderer::TextHAlign::LEFT,
+                            IRenderer::TextWAlign::TOP, false, IRenderer::TextOverflowAction::CUTBYBOX);
+        }
+    }
+    else if (!placeholder_.empty())
+    {
+        drawTextAligned(renderer, context_, placeholder_, palette.border, inner, IRenderer::TextHAlign::LEFT,
+                        IRenderer::TextWAlign::TOP, false);
+    }
+
+    if (focused && enabled_)
+    {
+        std::size_t line = 0;
+        for (std::size_t i = 0; i < caret_; ++i)
+        {
+            if (text_[i] == '\n')
+            {
+                ++line;
+            }
+        }
+        const std::size_t line_start = [&]()
+        {
+            const std::size_t newline = text_.rfind('\n', caret_ > 0 ? caret_ - 1 : std::string::npos);
+            return (newline == std::string::npos) ? 0 : newline + 1;
+        }();
+        const std::size_t column = codepointCount(text_.substr(line_start, caret_ - line_start));
+
+        const float char_width = static_cast<float>(context_.style->font_size) * context_.style->text_width_factor;
+        const float line_h     = static_cast<float>(context_.style->font_size);
+        const float caret_x = inner.left() + pad + static_cast<float>(column) * char_width;
+        const float caret_y = inner.top() - scroll_offset_ + static_cast<float>(line) * line_h + pad;
+        const float caret_w = std::max(1.0F, context_.style->caret_width);
+
+        if (caret_y >= inner.top() && caret_y + line_h <= inner.bottom() && caret_x + caret_w <= inner.right())
+        {
+            const BoxF caret_box = makeBox(Vec2F(caret_x, caret_y), Vec2F(caret_w, line_h));
+            renderer->renderRect(palette.text, caret_box, NO_ANGLE);
+        }
+    }
+
+    if (focused)
+    {
+        renderer->renderRectLines(context_.theme->accent, insetBox(bounds, -context_.style->focus_border_width),
+                                  NO_ANGLE);
+    }
+}
+
+class ScrollBarObject final : public IUIFramework::ScrollBar
+{
+public:
+    ScrollBarObject(const RenderContext& context, const BoxF& bounds, IUIFramework::Direction direction, float value,
+                    float visible_range, IUIFramework::Role role, std::function<void(float)> on_change) :
+        context_(context), direction_(direction), role_(role), on_change_(std::move(on_change))
+    {
+        setBox(bounds);
+        value_         = std::clamp(value, 0.0F, 1.0F);
+        visible_range_ = std::clamp(visible_range, 0.0F, 1.0F);
+        parent_        = parent();
+    }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+    float value() const override { return value_; }
+
+    void setValue(float value) override
+    {
+        const float clamped = std::clamp(value, 0.0F, 1.0F);
+        if (value_ == clamped)
+        {
+            return;
+        }
+        value_ = clamped;
+        if (on_change_)
+        {
+            on_change_(value_);
+        }
+    }
+
+    void setVisibleRange(float range) override { visible_range_ = std::clamp(range, 0.0F, 1.0F); }
+
+    void setEnabled(bool enabled) override { enabled_ = enabled; }
+
+    bool isEnabled() const override { return enabled_; }
+
+private:
+    BoxF thumbBox() const;
+    void setValueFromCursor(const Vec2F& cursor);
+
+    const RenderContext&             context_;
+    IUIFramework::Direction          direction_;
+    float                            value_ = 0.0F;
+    float                            visible_range_ = 1.0F;
+    IUIFramework::Role               role_;
+    std::function<void(float)>       on_change_;
+    PressTracker                     press_;
+    DragState                        drag_;
+    bool                             enabled_ = true;
+    TObject*                         parent_  = nullptr;
+};
+
+inline BoxF ScrollBarObject::thumbBox() const
+{
+    const BoxF  bounds     = globalBounds(*this);
+    const bool  vertical   = direction_ == IUIFramework::Direction::VERTICAL;
+    const float track_len  = vertical ? bounds.size().y() : bounds.size().x();
+    const float min_thumb  = context_.style->scrollbar_min_thumb;
+    const float range      = visible_range_;
+    const float thumb_len  = std::clamp(track_len * range, std::min(min_thumb, track_len), track_len);
+    const float travel     = track_len - thumb_len;
+    const float offset     = value_ * travel;
+
+    if (vertical)
+    {
+        return makeBox(Vec2F(bounds.left(), bounds.top() + offset), Vec2F(bounds.size().x(), thumb_len));
+    }
+    return makeBox(Vec2F(bounds.left() + offset, bounds.top()), Vec2F(thumb_len, bounds.size().y()));
+}
+
+inline void ScrollBarObject::setValueFromCursor(const Vec2F& cursor)
+{
+    const BoxF  bounds    = globalBounds(*this);
+    const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
+    const float track_len = vertical ? bounds.size().y() : bounds.size().x();
+    if (track_len <= 0.0F)
+    {
+        return;
+    }
+    const float position = vertical ? (cursor.y() - bounds.top()) : (cursor.x() - bounds.left());
+    setValue(position / track_len);
+}
+
+inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
+{
+    if (parent() != parent_)
+    {
+        parent_ = parent();
+        press_.reset();
+    }
+    if (!enabled_)
+    {
+        return false;
+    }
+
+    const IInputPump::EventMouse* mouse = asMouse(event);
+    if (mouse == nullptr)
+    {
+        return false;
+    }
+
+    const BoxF bounds = globalBounds(*this);
+    press_.process(bounds, event);
+
+    switch (mouse->type())
+    {
+        case IInputPump::EventMouse::Type::WHEEL_FORWARD:
+        case IInputPump::EventMouse::Type::WHEEL_BACKWARD:
+            if (!bounds.contains(mouse->cursorPos()))
+            {
+                return false;
+            }
+            setValue(value_ + (mouse->type() == IInputPump::EventMouse::Type::WHEEL_FORWARD ? -0.1F : 0.1F));
+            return true;
+
+        case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
+            if (bounds.contains(mouse->cursorPos()))
+            {
+                drag_.dragging = true;
+                setValueFromCursor(mouse->cursorPos());
+                return true;
+            }
+            return false;
+
+        case IInputPump::EventMouse::Type::MOTION:
+            if (drag_.dragging)
+            {
+                setValueFromCursor(mouse->cursorPos());
+                return true;
+            }
+            return false;
+
+        case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+            drag_.dragging = false;
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+inline void ScrollBarObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    drawPanel(renderer, palette.surface, palette.border, bounds);
+    drawPanel(renderer, enabled_ ? press_.background(palette.base, palette) : palette.border, palette.border,
+              thumbBox());
+}
+
+class SliderObject final : public IUIFramework::Slider
+{
+public:
+    SliderObject(const RenderContext& context, const BoxF& bounds, float value, IUIFramework::Role role,
+                 std::function<void(float)> on_change) :
+        context_(context), role_(role), on_change_(std::move(on_change))
+    {
+        setBox(bounds);
+        value_  = std::clamp(value, 0.0F, 1.0F);
+        FocusManager::registerWidget(this);
+        parent_ = parent();
+    }
+
+    ~SliderObject() override { FocusManager::unregisterWidget(this); }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+    float value() const override { return value_; }
+
+    void setValue(float value) override
+    {
+        const float clamped = std::clamp(value, 0.0F, 1.0F);
+        if (value_ == clamped)
+        {
+            return;
+        }
+        value_ = clamped;
+        if (on_change_)
+        {
+            on_change_(value_);
+        }
+    }
+
+    void setEnabled(bool enabled) override
+    {
+        if (!enabled && FocusManager::focused() == this)
+        {
+            FocusManager::clear();
+        }
+        enabled_ = enabled;
+    }
+
+    bool isEnabled() const override { return enabled_; }
+
+private:
+    BoxF knobBox() const;
+    void setValueFromCursor(const Vec2F& cursor);
+
+    const RenderContext&        context_;
+    float                       value_ = 0.0F;
+    IUIFramework::Role          role_;
+    std::function<void(float)>  on_change_;
+    PressTracker                press_;
+    DragState                   drag_;
+    bool                        enabled_ = true;
+    TObject*                    parent_  = nullptr;
+};
+
+inline BoxF SliderObject::knobBox() const
+{
+    const BoxF  bounds = globalBounds(*this);
+    const float pad    = context_.style->padding;
+    const float side   = std::max(1.0F, bounds.size().y() - 2.0F * pad);
+    const float travel = std::max(0.0F, bounds.size().x() - 2.0F * pad - side);
+    const float cx     = bounds.left() + pad + side / 2.0F + value_ * travel;
+    return makeBox(Vec2F(cx - side / 2.0F, bounds.center().y() - side / 2.0F), Vec2F(side, side));
+}
+
+inline void SliderObject::setValueFromCursor(const Vec2F& cursor)
+{
+    const BoxF  bounds = globalBounds(*this);
+    const float pad    = context_.style->padding;
+    const float side   = std::max(1.0F, bounds.size().y() - 2.0F * pad);
+    const float travel = std::max(0.0F, bounds.size().x() - 2.0F * pad - side);
+    if (travel <= 0.0F)
+    {
+        return;
+    }
+    setValue((cursor.x() - (bounds.left() + pad + side / 2.0F)) / travel);
+}
+
+inline bool SliderObject::processEvent(const IInputPump::Event& event)
+{
+    if (parent() != parent_)
+    {
+        parent_ = parent();
+        press_.reset();
+    }
+    if (!enabled_)
+    {
+        return false;
+    }
+
+    if (const IInputPump::EventMouse* mouse = asMouse(event))
+    {
+        const BoxF bounds = globalBounds(*this);
+        press_.process(bounds, event);
+
+        switch (mouse->type())
+        {
+            case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
+                if (bounds.contains(mouse->cursorPos()))
+                {
+                    FocusManager::focus(this);
+                    drag_.dragging = true;
+                    setValueFromCursor(mouse->cursorPos());
+                    return true;
+                }
+                return false;
+            case IInputPump::EventMouse::Type::MOTION:
+                if (drag_.dragging)
+                {
+                    setValueFromCursor(mouse->cursorPos());
+                    return true;
+                }
+                return false;
+            case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+                drag_.dragging = false;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    const IInputPump::EventKeyboard* key = asKeyboard(event);
+    if (key == nullptr || key->type() != IInputPump::EventKeyboard::Type::KEY_DOWN)
+    {
+        return false;
+    }
+    if (FocusManager::focused() != this)
+    {
+        return false;
+    }
+
+    using Key = IInputPump::EventKeyboard::Key;
+    switch (key->key())
+    {
+        case Key::TAB:
+            FocusManager::cycle(hasShift(*key));
+            return true;
+        case Key::LEFT:
+        case Key::DOWN:
+            setValue(value_ - 0.1F);
+            return true;
+        case Key::RIGHT:
+        case Key::UP:
+            setValue(value_ + 0.1F);
+            return true;
+        case Key::HOME:
+            setValue(0.0F);
+            return true;
+        case Key::END:
+            setValue(1.0F);
+            return true;
+        case Key::ESC:
+            FocusManager::clear();
+            return true;
+        default:
+            return false;
+    }
+}
+
+inline void SliderObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    const float   track_h = std::max(2.0F, bounds.size().y() * 0.15F);
+    const BoxF    track =
+        makeBox(Vec2F(bounds.left(), bounds.center().y() - track_h / 2.0F), Vec2F(bounds.size().x(), track_h));
+
+    drawPanel(renderer, palette.surface, palette.border, track);
+
+    const BoxF knob = knobBox();
+    drawPanel(renderer, enabled_ ? press_.background(palette.base, palette) : palette.border, palette.border, knob);
+
+    if (FocusManager::focused() == this)
+    {
+        renderer->renderRectLines(context_.theme->accent, insetBox(bounds, -context_.style->focus_border_width),
+                                  NO_ANGLE);
+    }
+}
+
+class CheckboxObject final : public IUIFramework::Checkbox
+{
+public:
+    CheckboxObject(const RenderContext& context, const BoxF& bounds, bool checked, std::string label,
+                   IUIFramework::Role role, std::function<void(bool)> on_toggle) :
+        context_(context), checked_(checked), label_(std::move(label)), role_(role), on_toggle_(std::move(on_toggle))
+    {
+        setBox(bounds);
+        FocusManager::registerWidget(this);
+        parent_ = parent();
+    }
+
+    ~CheckboxObject() override { FocusManager::unregisterWidget(this); }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+    bool checked() const override { return checked_; }
+
+    void setChecked(bool checked) override { checked_ = checked; }
+
+    void setEnabled(bool enabled) override
+    {
+        if (!enabled && FocusManager::focused() == this)
+        {
+            FocusManager::clear();
+        }
+        enabled_ = enabled;
+    }
+
+    bool isEnabled() const override { return enabled_; }
+
+private:
+    void toggle();
+
+    const RenderContext&       context_;
+    bool                       checked_ = false;
+    std::string                label_;
+    IUIFramework::Role         role_;
+    std::function<void(bool)>  on_toggle_;
+    PressTracker               press_;
+    bool                       enabled_ = true;
+    TObject*                   parent_  = nullptr;
+};
+
+inline void CheckboxObject::toggle()
+{
+    checked_ = !checked_;
+    if (on_toggle_)
+    {
+        on_toggle_(checked_);
+    }
+}
+
+inline bool CheckboxObject::processEvent(const IInputPump::Event& event)
+{
+    if (parent() != parent_)
+    {
+        parent_ = parent();
+        press_.reset();
+    }
+    if (!enabled_)
+    {
+        return false;
+    }
+
+    switch (press_.process(globalBounds(*this), event))
+    {
+        case PressResult::CLICKED:
+            FocusManager::focus(this);
+            toggle();
+            return true;
+        case PressResult::CONSUMED:
+            return true;
+        default:
+            break;
+    }
+
+    const IInputPump::EventKeyboard* key = asKeyboard(event);
+    if (key == nullptr || key->type() != IInputPump::EventKeyboard::Type::KEY_DOWN)
+    {
+        return false;
+    }
+    if (FocusManager::focused() != this)
+    {
+        return false;
+    }
+
+    using Key = IInputPump::EventKeyboard::Key;
+    switch (key->key())
+    {
+        case Key::TAB:
+            FocusManager::cycle(hasShift(*key));
+            return true;
+        case Key::SPACE:
+            toggle();
+            return true;
+        case Key::ESC:
+            FocusManager::clear();
+            return true;
+        default:
+            return false;
+    }
+}
+
+inline void CheckboxObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    const BoxF    box     = leftSquareBox(bounds);
+
+    drawPanel(renderer, enabled_ ? press_.background(palette.surface, palette) : palette.surface, palette.border, box);
+
+    if (checked_)
+    {
+        const BoxF  inner = insetBox(box, box.size().x() * 0.25F);
+        const Vec2F a(inner.left(), inner.center().y());
+        const Vec2F b(inner.left() + inner.size().x() * 0.35F, inner.bottom());
+        const Vec2F c(inner.right(), inner.top());
+        const IRenderer::Color mark = enabled_ ? context_.theme->accent : palette.border;
+        renderer->renderLine(mark, a, b);
+        renderer->renderLine(mark, b, c);
+    }
+
+    if (!label_.empty())
+    {
+        const BoxF text_box =
+            makeBox(Vec2F(box.right() + context_.style->padding, bounds.top()),
+                    Vec2F(bounds.right() - box.right() - context_.style->padding, bounds.size().y()));
+        drawTextAligned(renderer, context_, label_, enabled_ ? palette.text : palette.border, text_box,
+                        IRenderer::TextHAlign::LEFT, IRenderer::TextWAlign::CENTER, false);
+    }
+
+    if (FocusManager::focused() == this)
+    {
+        renderer->renderRectLines(context_.theme->accent, insetBox(bounds, -context_.style->focus_border_width),
+                                  NO_ANGLE);
+    }
+}
+
+class ProgressBarObject final : public IUIFramework::ProgressBar
+{
+public:
+    ProgressBarObject(const RenderContext& context, const BoxF& bounds, float value, IUIFramework::Role role) :
+        context_(context), role_(role)
+    {
+        setBox(bounds);
+        value_ = std::clamp(value, 0.0F, 1.0F);
+    }
+
+    bool processEvent(const IInputPump::Event& event) override
+    {
+        (void)event;
+        return false;
+    }
+
+    void render() override
+    {
+        IRenderer* renderer = acquireRenderer(context_);
+        if (!renderer)
+        {
+            return;
+        }
+
+        const Palette palette = context_.theme->palette(role_);
+        const BoxF    bounds  = globalBounds(*this);
+        drawPanel(renderer, palette.surface, palette.border, bounds);
+
+        const BoxF  fill     = insetBox(bounds, context_.style->padding * 0.5F);
+        const float fill_width = fill.size().x() * value_;
+        if (fill_width > 0.0F)
+        {
+            renderer->renderRect(context_.theme->accent, makeBox(fill.topLeft(), Vec2F(fill_width, fill.size().y())),
+                                 NO_ANGLE);
+        }
+    }
+
+    float value() const override { return value_; }
+
+    void setValue(float value) override { value_ = std::clamp(value, 0.0F, 1.0F); }
+
+private:
+    const RenderContext& context_;
+    float                value_ = 0.0F;
+    IUIFramework::Role   role_;
+};
+
+class ScrollViewObject final : public IUIFramework::ScrollView
+{
+public:
+    ScrollViewObject(const RenderContext& context, const BoxF& bounds, IUIFramework::Direction direction,
+                     IUIFramework::Role role) :
+        context_(context), direction_(direction), role_(role)
+    {
+        setBox(bounds);
+        scrollbar_ = std::make_unique<ScrollBarObject>(context, BoxF(), direction, 0.0F, 1.0F, role,
+                                                       [this](float value)
+                                                       {
+                                                           scroll_offset_ = value * maxScrollOffset();
+                                                       });
+        scrollbar_->setParent(this);
+        relayout();
+    }
+
+    void add(std::unique_ptr<TWidget> child) override
+    {
+        addChild(std::move(child));
+        relayout();
+    }
+
+    bool processEvent(const IInputPump::Event& event) override;
+
+    void render() override;
+
+private:
+    void  relayout();
+    float maxScrollOffset() const;
+
+    const RenderContext&               context_;
+    IUIFramework::Direction            direction_;
+    IUIFramework::Role                 role_;
+    float                              scroll_offset_  = 0.0F;
+    float                              content_extent_ = 0.0F;
+    std::unique_ptr<ScrollBarObject>   scrollbar_;
+};
+
+inline float ScrollViewObject::maxScrollOffset() const
+{
+    const bool  vertical = direction_ == IUIFramework::Direction::VERTICAL;
+    const float main_view = vertical ? box().size().y() : box().size().x();
+    return std::max(0.0F, content_extent_ - main_view);
+}
+
+inline void ScrollViewObject::relayout()
+{
+    const bool  vertical = direction_ == IUIFramework::Direction::VERTICAL;
+    const Vec2F view     = box().size();
+    const float gap      = context_.style->pool_gap;
+    const float sbw      = context_.style->scrollbar_width;
+
+    const float cross     = vertical ? view.x() - sbw : view.y() - sbw;
+    const float main_view = vertical ? view.y() : view.x();
+
+    float       total = 0.0F;
+    std::size_t count = 0;
+    for (const auto& child : children())
+    {
+        const Vec2F size = static_cast<const TWidget&>(*child).box().size();
+        total += vertical ? size.y() : size.x();
+        ++count;
+    }
+    if (count > 0)
+    {
+        total += gap * static_cast<float>(count - 1);
+    }
+    content_extent_ = total;
+
+    scroll_offset_ = std::clamp(scroll_offset_, 0.0F, maxScrollOffset());
+
+    float offset = 0.0F;
+    for (auto& child : children())
+    {
+        TWidget&    widget = static_cast<TWidget&>(*child);
+        const Vec2F size   = widget.box().size();
+        const float main   = vertical ? size.y() : size.x();
+        const Vec2F pos    = vertical ? Vec2F(0.0F, offset - scroll_offset_) : Vec2F(offset - scroll_offset_, 0.0F);
+        const Vec2F child_size = vertical ? Vec2F(cross, main) : Vec2F(main, cross);
+        widget.setBox(makeBox(pos, child_size));
+        offset += main + gap;
+    }
+
+    const BoxF sb_bounds = vertical ? makeBox(Vec2F(view.x() - sbw, 0.0F), Vec2F(sbw, view.y()))
+                                    : makeBox(Vec2F(0.0F, view.y() - sbw), Vec2F(view.x(), sbw));
+    scrollbar_->setBox(sb_bounds);
+    scrollbar_->setVisibleRange(
+        main_view > 0.0F ? std::clamp(main_view / std::max(content_extent_, 1.0F), 0.0F, 1.0F) : 1.0F);
+    const float max_offset = maxScrollOffset();
+    scrollbar_->setValue(max_offset > 0.0F ? scroll_offset_ / max_offset : 0.0F);
+}
+
+inline bool ScrollViewObject::processEvent(const IInputPump::Event& event)
+{
+    relayout();
+
+    const BoxF bounds = globalBounds(*this);
+
+    if (const IInputPump::EventMouse* mouse = asMouse(event))
+    {
+        const bool forward  = mouse->type() == IInputPump::EventMouse::Type::WHEEL_FORWARD;
+        const bool backward = mouse->type() == IInputPump::EventMouse::Type::WHEEL_BACKWARD;
+        if ((forward || backward) && bounds.contains(mouse->cursorPos()))
+        {
+            const float max_offset = maxScrollOffset();
+            if (max_offset > 0.0F)
+            {
+                const float step = context_.style->scroll_step;
+                scroll_offset_ = std::clamp(scroll_offset_ + (forward ? -step : step), 0.0F, max_offset);
+                return true;
+            }
+        }
+    }
+
+    if (scrollbar_->processEvent(event))
+    {
+        return true;
+    }
+
+    if (const IInputPump::EventMouse* mouse = asMouse(event))
+    {
+        if (bounds.contains(mouse->cursorPos()))
+        {
+            return processEventChildren(event);
+        }
+        return false;
+    }
+    return processEventChildren(event);
+}
+
+inline void ScrollViewObject::render()
+{
+    relayout();
+
+    IRenderer* renderer = acquireRenderer(context_);
+    if (!renderer)
+    {
+        return;
+    }
+
+    const Palette palette = context_.theme->palette(role_);
+    const BoxF    bounds  = globalBounds(*this);
+    const bool    vertical = direction_ == IUIFramework::Direction::VERTICAL;
+    const float   sbw      = context_.style->scrollbar_width;
+
+    drawPanel(renderer, palette.surface, palette.border, bounds);
+
+    const BoxF content = vertical
+        ? makeBox(bounds.topLeft(), Vec2F(bounds.size().x() - sbw, bounds.size().y()))
+        : makeBox(bounds.topLeft(), Vec2F(bounds.size().x(), bounds.size().y() - sbw));
+
+    IRendererClip* clip = acquireClip(context_);
+    if (clip)
+    {
+        clip->pushClip(content);
+        renderChildren();
+        clip->popClip();
+    }
+    else
+    {
+        renderChildren();
+    }
+
+    scrollbar_->render();
+}
+
+bool isFocusableEnabled(const TWidget& widget)
+{
+    if (const auto* field = dynamic_cast<const TextFieldObject*>(&widget))
+    {
+        return field->isEnabled();
+    }
+    if (const auto* area = dynamic_cast<const TextAreaObject*>(&widget))
+    {
+        return area->isEnabled();
+    }
+    if (const auto* slider = dynamic_cast<const SliderObject*>(&widget))
+    {
+        return slider->isEnabled();
+    }
+    if (const auto* checkbox = dynamic_cast<const CheckboxObject*>(&widget))
+    {
+        return checkbox->isEnabled();
+    }
+    return true;
+}
+
+TWidget*              FocusManager::focused_ = nullptr;
+std::vector<TWidget*> FocusManager::order_;
+
+void FocusManager::focus(TWidget* widget)
+{
+    focused_ = widget;
+}
+
+void FocusManager::clear()
+{
+    focused_ = nullptr;
+}
+
+TWidget* FocusManager::focused()
+{
+    return focused_;
+}
+
+void FocusManager::registerWidget(TWidget* widget)
+{
+    order_.push_back(widget);
+}
+
+void FocusManager::unregisterWidget(TWidget* widget)
+{
+    if (focused_ == widget)
+    {
+        focused_ = nullptr;
+    }
+    order_.erase(std::remove(order_.begin(), order_.end(), widget), order_.end());
+}
+
+void FocusManager::cycle(bool backward)
+{
+    if (order_.empty())
+    {
+        return;
+    }
+
+    auto it = std::find(order_.begin(), order_.end(), focused_);
+    if (it == order_.end())
+    {
+        for (TWidget* widget : order_)
+        {
+            if (isFocusableEnabled(*widget))
+            {
+                focus(widget);
+                return;
+            }
+        }
+        return;
+    }
+
+    const std::size_t size  = order_.size();
+    std::size_t       index = static_cast<std::size_t>(it - order_.begin());
+    for (std::size_t step = 0; step < size; ++step)
+    {
+        index = backward ? (index + size - 1) % size : (index + 1) % size;
+        if (isFocusableEnabled(*order_[index]))
+        {
+            focus(order_[index]);
+            return;
+        }
+    }
+}
+
 } // namespace
 
 inline UIWi& UIWi::instance()
@@ -1767,6 +3419,57 @@ inline std::unique_ptr<IUIFramework::WindowMenu> UIWi::create(WindowMenuDescript
 {
     return std::make_unique<WindowMenuObject>(context_, description.box, std::move(description.label), description.role,
                                               std::move(description.on_event), std::move(description.on_close));
+}
+
+inline std::unique_ptr<IUIFramework::Label> UIWi::create(LabelDescription& description)
+{
+    return std::make_unique<LabelObject>(context_, description.box, std::move(description.text), description.role,
+                                         description.wrap);
+}
+
+inline std::unique_ptr<IUIFramework::TextField> UIWi::create(TextFieldDescription& description)
+{
+    return std::make_unique<TextFieldObject>(context_, description.box, std::move(description.text),
+                                             std::move(description.placeholder), description.role,
+                                             description.max_length, std::move(description.on_change),
+                                             std::move(description.on_submit));
+}
+
+inline std::unique_ptr<IUIFramework::TextArea> UIWi::create(TextAreaDescription& description)
+{
+    return std::make_unique<TextAreaObject>(context_, description.box, std::move(description.text),
+                                            std::move(description.placeholder), description.role,
+                                            std::move(description.on_change));
+}
+
+inline std::unique_ptr<IUIFramework::ScrollView> UIWi::create(ScrollViewDescription& description)
+{
+    return std::make_unique<ScrollViewObject>(context_, description.box, description.direction, description.role);
+}
+
+inline std::unique_ptr<IUIFramework::ScrollBar> UIWi::create(ScrollBarDescription& description)
+{
+    return std::make_unique<ScrollBarObject>(context_, description.box, description.direction, description.value,
+                                             description.visible_range, description.role,
+                                             std::move(description.on_change));
+}
+
+inline std::unique_ptr<IUIFramework::Slider> UIWi::create(SliderDescription& description)
+{
+    return std::make_unique<SliderObject>(context_, description.box, description.value, description.role,
+                                          std::move(description.on_change));
+}
+
+inline std::unique_ptr<IUIFramework::Checkbox> UIWi::create(CheckboxDescription& description)
+{
+    return std::make_unique<CheckboxObject>(context_, description.box, description.checked,
+                                            std::move(description.label), description.role,
+                                            std::move(description.on_toggle));
+}
+
+inline std::unique_ptr<IUIFramework::ProgressBar> UIWi::create(ProgressBarDescription& description)
+{
+    return std::make_unique<ProgressBarObject>(context_, description.box, description.value, description.role);
 }
 
 inline void UIWi::registryTheme(const std::string& name, const IRenderer::Color& primary,

@@ -7,6 +7,7 @@
 #include "Utils/TWidget.hpp"
 #include "Utils/Vec2F.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -31,12 +32,30 @@ public:
     struct SwitcherPoolDescription;
     struct WindowMenuDescription;
 
+    struct LabelDescription;
+    struct TextFieldDescription;
+    struct TextAreaDescription;
+    struct ScrollViewDescription;
+    struct ScrollBarDescription;
+    struct SliderDescription;
+    struct CheckboxDescription;
+    struct ProgressBarDescription;
+
     class Button;
     class Switcher;
     class ContextMenu;
     class ButtonPool;
     class SwitcherPool;
     class WindowMenu;
+
+    class Label;
+    class TextField;
+    class TextArea;
+    class ScrollView;
+    class ScrollBar;
+    class Slider;
+    class Checkbox;
+    class ProgressBar;
 
     enum class Direction;
     enum class Role;
@@ -51,6 +70,16 @@ public:
     virtual std::unique_ptr<ButtonPool>   create(ButtonPoolDescription& description)           = 0;
     virtual std::unique_ptr<SwitcherPool> create(SwitcherPoolDescription& description)         = 0;
     virtual std::unique_ptr<WindowMenu>   create(WindowMenuDescription& description)           = 0;
+
+    virtual std::unique_ptr<Label>       create(LabelDescription& description)       = 0;
+    virtual std::unique_ptr<TextField>   create(TextFieldDescription& description)   = 0;
+    virtual std::unique_ptr<TextArea>    create(TextAreaDescription& description)    = 0;
+    virtual std::unique_ptr<ScrollView>  create(ScrollViewDescription& description)  = 0;
+    virtual std::unique_ptr<ScrollBar>   create(ScrollBarDescription& description)   = 0;
+    virtual std::unique_ptr<Slider>      create(SliderDescription& description)      = 0;
+    virtual std::unique_ptr<Checkbox>    create(CheckboxDescription& description)    = 0;
+    virtual std::unique_ptr<ProgressBar> create(ProgressBarDescription& description) = 0;
+
     virtual void registryTheme(const std::string& name, const IRenderer::Color& primary,
                                const IRenderer::Color& secondary, const IRenderer::Color& neutral,
                                const IRenderer::Color& accent, const IRenderer::Color& unical) = 0;
@@ -115,6 +144,71 @@ public:
     virtual void add(std::unique_ptr<SwitcherPool> pool) = 0;
 }; // class WindowMenu
 
+class IUIFramework::Label : public TWidget
+{
+public:
+    virtual void setText(const std::string& text) = 0;
+}; // class Label
+
+class IUIFramework::TextField : public TWidget
+{
+public:
+    virtual const std::string& text() const       = 0;
+    virtual void               setText(const std::string& text) = 0;
+    virtual void               setEnabled(bool enabled)          = 0;
+    virtual bool               isEnabled() const                 = 0;
+}; // class TextField
+
+class IUIFramework::TextArea : public TWidget
+{
+public:
+    virtual const std::string& text() const       = 0;
+    virtual void               setText(const std::string& text) = 0;
+    virtual void               setEnabled(bool enabled)          = 0;
+    virtual bool               isEnabled() const                 = 0;
+}; // class TextArea
+
+class IUIFramework::ScrollView : public TWidget
+{
+public:
+    virtual void add(std::unique_ptr<TWidget> child) = 0;
+}; // class ScrollView
+
+class IUIFramework::ScrollBar : public TWidget
+{
+public:
+    virtual float value() const                  = 0;
+    virtual void  setValue(float value)          = 0;
+    virtual void  setVisibleRange(float range)   = 0;
+    virtual void  setEnabled(bool enabled)       = 0;
+    virtual bool  isEnabled() const              = 0;
+}; // class ScrollBar
+
+class IUIFramework::Slider : public TWidget
+{
+public:
+    virtual float value() const         = 0;
+    virtual void  setValue(float value) = 0;
+    virtual void  setEnabled(bool enabled) = 0;
+    virtual bool  isEnabled() const        = 0;
+}; // class Slider
+
+class IUIFramework::Checkbox : public TWidget
+{
+public:
+    virtual bool checked() const          = 0;
+    virtual void setChecked(bool checked) = 0;
+    virtual void setEnabled(bool enabled) = 0;
+    virtual bool isEnabled() const        = 0;
+}; // class Checkbox
+
+class IUIFramework::ProgressBar : public TWidget
+{
+public:
+    virtual float value() const         = 0;
+    virtual void  setValue(float value) = 0;
+}; // class ProgressBar
+
 struct IUIFramework::ButtonDescription
 {
     BoxF                       box;
@@ -166,5 +260,74 @@ struct IUIFramework::WindowMenuDescription
     std::optional<std::string>  label;
     Role                        role = Role::DEFAULT;
 }; // struct WindowMenuDescription
+
+struct IUIFramework::LabelDescription
+{
+    BoxF        box;
+    std::string text;
+    Role        role = Role::DEFAULT;
+    bool        wrap = false;
+}; // struct LabelDescription
+
+struct IUIFramework::TextFieldDescription
+{
+    BoxF        box;
+    std::string text;
+    std::string placeholder;
+    Role        role = Role::DEFAULT;
+    std::size_t max_length = 0; // 0 — без ограничения
+    std::function<void(const std::string&)> on_change;
+    std::function<void(const std::string&)> on_submit;
+}; // struct TextFieldDescription
+
+struct IUIFramework::TextAreaDescription
+{
+    BoxF        box;
+    std::string text;
+    std::string placeholder;
+    Role        role = Role::DEFAULT;
+    std::function<void(const std::string&)> on_change;
+}; // struct TextAreaDescription
+
+struct IUIFramework::ScrollViewDescription
+{
+    BoxF      box;
+    Direction direction = Direction::VERTICAL;
+    Role      role      = Role::DEFAULT;
+}; // struct ScrollViewDescription
+
+struct IUIFramework::ScrollBarDescription
+{
+    BoxF      box;
+    Direction direction     = Direction::VERTICAL;
+    float     value         = 0.0F;
+    float     visible_range = 1.0F;
+    Role      role          = Role::DEFAULT;
+    std::function<void(float)> on_change;
+}; // struct ScrollBarDescription
+
+struct IUIFramework::SliderDescription
+{
+    BoxF  box;
+    float value = 0.0F;
+    Role  role  = Role::DEFAULT;
+    std::function<void(float)> on_change;
+}; // struct SliderDescription
+
+struct IUIFramework::CheckboxDescription
+{
+    BoxF        box;
+    bool        checked = false;
+    std::string label;
+    Role        role = Role::DEFAULT;
+    std::function<void(bool)> on_toggle;
+}; // struct CheckboxDescription
+
+struct IUIFramework::ProgressBarDescription
+{
+    BoxF  box;
+    float value = 0.0F;
+    Role  role  = Role::DEFAULT;
+}; // struct ProgressBarDescription
 
 }; // namespace Kabuto

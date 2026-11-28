@@ -1,5 +1,6 @@
 #pragma once
 
+#include "export/IRendererClip.hpp"
 #include "export/VertexRenderer.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
@@ -23,7 +24,7 @@ namespace Kabuto
 namespace Engine
 {
 
-class SDL3Engine final : public IRenderer, public IInputPump, public IVertexRenderer
+class SDL3Engine final : public IRenderer, public IInputPump, public IVertexRenderer, public IRendererClip
 {
 private:
     struct Font
@@ -34,6 +35,8 @@ private:
 
     SDL_Window*   window_   = nullptr;
     SDL_Renderer* renderer_ = nullptr;
+
+    std::vector<SDL_Rect> clip_stack_;
 
     TextureID next_texture_id_ = 1;
     FontID    next_font_id_    = 1;
@@ -78,6 +81,11 @@ public:
     void clear() override;
     void renderText(const Color& color, const BoxF& box, const std::string& text, const TextFormat& format,
                     float angle = 0) override;
+
+    /* from IRendererClip */
+
+    void pushClip(const BoxF& box) override;
+    void popClip() override;
 
     /* from IVertexRenderer */
 

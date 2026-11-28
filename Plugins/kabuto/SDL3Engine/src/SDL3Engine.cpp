@@ -1264,6 +1264,38 @@ void SDL3Engine::clear()
     }
 }
 
+void SDL3Engine::pushClip(const BoxF& box)
+{
+    assert(renderer_);
+
+    SDL_Rect previous = {};
+    SDL_GetRenderClipRect(renderer_, &previous);
+    clip_stack_.push_back(previous);
+
+    const SDL_Rect clip = {
+        static_cast<int>(std::floor(box.left())),
+        static_cast<int>(std::floor(box.top())),
+        static_cast<int>(std::ceil(box.size().x())),
+        static_cast<int>(std::ceil(box.size().y())),
+    };
+    SDL_SetRenderClipRect(renderer_, &clip);
+}
+
+void SDL3Engine::popClip()
+{
+    assert(renderer_);
+
+    if (clip_stack_.empty())
+    {
+        SDL_SetRenderClipRect(renderer_, nullptr);
+        return;
+    }
+
+    const SDL_Rect previous = clip_stack_.back();
+    clip_stack_.pop_back();
+    SDL_SetRenderClipRect(renderer_, &previous);
+}
+
 void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::string& text, const TextFormat& format,
                             float angle)
 {
@@ -1468,6 +1500,13 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
     if (ApplicationCore::instance().registerInterface(IID_VERTEX_RENDERER,
                                                       static_cast<Kabuto::IVertexRenderer*>(&engine)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return false;
+    }
+
+    if (ApplicationCore::instance().registerInterface(IID_RENDERER_CLIP,
+                                                      static_cast<Kabuto::IRendererClip*>(&engine)) !=
         ApplicationCore::Error::SUCCESS)
     {
         return false;
