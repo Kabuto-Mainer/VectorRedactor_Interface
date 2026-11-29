@@ -1,5 +1,6 @@
 {
     "logical_width": 1920,
     "logical_height": 1080,
-    "desktop_usage": 0.9
+    "desktop_usage": 0.9,
+    "text_cache_size": 256
 }
