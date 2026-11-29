@@ -2,6 +2,7 @@
 ./InputPump/libInputPump.so
 ./UIFramework/libUIFramework.so
 ./Palette/libPalette.so
+./Storage/libStorage.so
 ./ToolManager/ToolManager.so
 ./ToolBar/libToolBar.so
 ./RectangleTool/libRectangleTool.so

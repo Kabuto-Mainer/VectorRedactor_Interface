@@ -1,4 +1,5 @@
 #include "SelectTool.hpp"
+#include "Document.hpp"
 
 #include <utility>
 
@@ -42,18 +43,18 @@ IToolManager::ATool::ID SelectTool::id() const
 
 Vec2F SelectTool::toLocal(const Vec2F& global_pos) const
 {
-    if (const auto* node = dynamic_cast<const TObject*>(&document_))
+    if (const auto* controller = dynamic_cast<const Yasha::CDocument*>(&document_))
     {
-        return node->mapGlobalToLocal(global_pos);
+        return controller->widget().mapGlobalToLocal(global_pos);
     }
     return global_pos;
 }
 
 Vec2F SelectTool::toGlobal(const Vec2F& local_pos) const
 {
-    if (const auto* node = dynamic_cast<const TObject*>(&document_))
+    if (const auto* controller = dynamic_cast<const Yasha::CDocument*>(&document_))
     {
-        return node->mapLocalToGlobal(local_pos);
+        return controller->widget().mapLocalToGlobal(local_pos);
     }
     return local_pos;
 }

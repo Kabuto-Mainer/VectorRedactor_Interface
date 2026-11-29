@@ -10,6 +10,9 @@
 /Palette/*.so
 /Palette/src/*.o
 /Palette/src/*.d
+/Storage/*.so
+/Storage/src/*.o
+/Storage/src/*.d
 /Render/*.so
 /InputPump/*.so
 /RectangleTool/*.so
@@ -24,3 +27,4 @@
 /MurugovSelectTool/*.so
 /MurugovSelectTool/src/*.o
 /MurugovSelectTool/src/*.d
+me.json

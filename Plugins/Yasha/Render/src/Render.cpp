@@ -77,7 +77,6 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     {
         return false;
     }
-
     RaylibRender& backend = RaylibRender::instance();
     if (!backend.ready())
     {
@@ -95,7 +94,7 @@ RaylibRender& RaylibRender::instance()
 
 RaylibRender::RaylibRender() : state_(std::make_unique<State>())
 {
-    InitWindow(1'000, 1'000, "Vector Redactor");
+    InitWindow(2'400, 1'600, "Vector Redactor");
     ready_ = IsWindowReady();
     if (ready_)
     {

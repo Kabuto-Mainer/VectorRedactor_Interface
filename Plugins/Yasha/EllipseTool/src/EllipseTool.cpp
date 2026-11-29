@@ -1,4 +1,5 @@
 #include "EllipseTool.hpp"
+#include "Document.hpp"
 #include "Palette.hpp"
 #include "QueryInterface.hpp"
 #include "EllipseShape.hpp"
@@ -18,9 +19,9 @@ EllipseTool::EllipseTool(IDocument& document) : document_(document)
 
 Vec2F EllipseTool::toLocal(const Vec2F& global_pos) const
 {
-    if (const auto* object = dynamic_cast<const TObject*>(&document_))
+    if (const auto* controller = dynamic_cast<const Yasha::CDocument*>(&document_))
     {
-        return object->mapGlobalToLocal(global_pos);
+        return controller->widget().mapGlobalToLocal(global_pos);
     }
     return global_pos;
 }

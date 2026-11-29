@@ -1,13 +1,34 @@
 CXX := clang++
-RAYLIB_CFLAGS := $(shell pkg-config --cflags raylib 2>/dev/null)
-RAYLIB_LIBS := $(shell pkg-config --libs raylib 2>/dev/null || printf '%s' '-lraylib')
+UNAME_S := $(shell uname -s)
 
-all: libRender.so
+ifeq ($(OS),Windows_NT)
+LIB_EXT := dll
+SHARED_FLAGS := -shared
+PIC_FLAG :=
+else ifeq ($(UNAME_S),Darwin)
+LIB_EXT := dylib
+SHARED_FLAGS := -dynamiclib -Wl,-undefined,dynamic_lookup
+PIC_FLAG := -fPIC
+else ifeq ($(UNAME_S),Linux)
+LIB_EXT := so
+SHARED_FLAGS := -shared
+PIC_FLAG := -fPIC
+else
+$(error Unsupported operating system: $(UNAME_S))
+endif
 
-libRender.so: src/Render.cpp include/Render.hpp ../../../SDK/Interfaces/IRenderer.hpp
-	$(CXX) -std=c++23 -fpic -shared -Iinclude -I../../../SDK $(RAYLIB_CFLAGS) -g -Wall -Wextra -o $@ src/Render.cpp $(RAYLIB_LIBS)
+CPPFLAGS := -Iinclude $(shell pkg-config --cflags raylib 2>/dev/null) -I.. -I../../../SDK
+CXXFLAGS := -std=c++23 $(PIC_FLAG) -g -Wall -Wextra
+SOURCES := src/Render.cpp
+TARGET := libRender.$(LIB_EXT)
+LDLIBS := $(shell pkg-config --libs raylib 2>/dev/null || printf '%s' '-lraylib')
+
+all: $(TARGET)
+
+$(TARGET): $(SOURCES)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(SHARED_FLAGS) $(SOURCES) $(LDLIBS) -o $@
 
 clean:
-	rm -f libRender.so
+	rm -f libRender.so libRender.dylib libRender.dll
 
 .PHONY: all clean
