@@ -18,14 +18,9 @@ public:
     using Loader = std::function<std::unique_ptr<IDocument::TShape>(std::istream&)>;
     using Saver  = std::function<void(IDocument::TShape&, std::ostream&)>;
 
-    virtual bool loadOWN(const std::string& path) const                                     = 0;
-    virtual bool saveOWN(const std::string& path) const                                     = 0;
-    virtual void registryOWN(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) = 0;
-
-    virtual bool loadSVG(const std::string& path) const                                     = 0;
-    virtual bool saveSVG(const std::string& path) const                                     = 0;
-    virtual void registrySVG(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) = 0;
-
+    virtual bool load(const std::string& path) const                                     = 0;
+    virtual bool save(const std::string& path) const                                     = 0;
+    virtual void registry(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) = 0;
 }; // class IShapeFactory
 
 } // namespace Common

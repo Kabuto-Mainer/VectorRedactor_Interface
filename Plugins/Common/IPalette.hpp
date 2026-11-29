@@ -7,7 +7,7 @@
 namespace Common
 {
 
-constexpr static const IID IID_PALETTE = 0xFF'FC'FE'30'66'71'5F'E6;
+constexpr static const IID IID_IPALETTE = 0xFF'FC'FE'30'66'71'5F'E6;
 
 class IPalette
 {
