@@ -11,9 +11,12 @@
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <cstddef>
+#include <list>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 extern "C" InitPackageFunc INIT_PACKAGE_FUNC_NAME;
@@ -33,6 +36,43 @@ private:
         std::unordered_map<int, TTF_Font*> instances;
     };
 
+    struct TextCacheKey
+    {
+        FontID             font            = 0;
+        int                font_size       = 0;
+        std::string        text;
+        Color              color;
+        TextHAlign         h_align         = TextHAlign::LEFT;
+        TextOverflowAction overflow_action = TextOverflowAction::CUTBYBOX;
+        float              line_spacing    = 0.0F;
+        bool               wrap            = false;
+        int                max_width       = 0;
+        int                max_height      = 0;
+
+        bool operator==(const TextCacheKey& other) const
+        {
+            return font == other.font && font_size == other.font_size && text == other.text &&
+                   color.r == other.color.r && color.g == other.color.g && color.b == other.color.b &&
+                   color.a == other.color.a && h_align == other.h_align && overflow_action == other.overflow_action &&
+                   line_spacing == other.line_spacing && wrap == other.wrap && max_width == other.max_width &&
+                   max_height == other.max_height;
+        }
+    };
+
+    struct TextCacheKeyHash
+    {
+        std::size_t operator()(const TextCacheKey& key) const;
+    };
+
+    struct CachedText
+    {
+        SDL_Texture* texture = nullptr;
+        int          width   = 0;
+        int          height  = 0;
+    };
+
+    using TextCacheList = std::list<std::pair<TextCacheKey, CachedText>>;
+
     SDL_Window*   window_   = nullptr;
     SDL_Renderer* renderer_ = nullptr;
 
@@ -44,6 +84,14 @@ private:
     std::unordered_map<TextureID, SDL_Texture*> textures_;
     std::unordered_map<FontID, Font>            fonts_;
 
+    std::unordered_map<std::string, TextureID> texture_by_name_;
+    std::unordered_map<std::string, FontID>    font_by_name_;
+
+    std::size_t text_cache_capacity_ = 0;
+
+    TextCacheList                                                               text_cache_list_;
+    std::unordered_map<TextCacheKey, TextCacheList::iterator, TextCacheKeyHash> text_cache_map_;
+
     SDL3Engine();
     ~SDL3Engine() override;
 
@@ -52,6 +100,8 @@ private:
     void      setRenderColor(const Color& color);
     void      drawPolygon(const std::vector<Vec2F>& points, const Color& color, bool filled);
     TTF_Font* fontInstance(FontID font_id, int size);
+    CachedText* findCachedText(const TextCacheKey& key);
+    void        storeCachedText(const TextCacheKey& key, SDL_Texture* texture, int width, int height);
 
 public:
     SDL3Engine(const SDL3Engine&)            = delete;
