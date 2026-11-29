@@ -18,5 +18,5 @@
 
 |Префикс|Разработчик|
 |---|---|
-|0b'1110'0111'|Общий на мейнтейнеров|
-|0b'0110'0011'|[Kabuto-Mainer](https://github.com/Kabuto-Mainer)|
+|0x'FFF'|Общий на мейнтейнеров|
+|0x'A1D'|[Kabuto-Mainer](https://github.com/Kabuto-Mainer)|
