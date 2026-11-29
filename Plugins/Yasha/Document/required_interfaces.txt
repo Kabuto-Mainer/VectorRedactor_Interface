@@ -1,0 +1,2 @@
+# При инициализации Document
+IID_DESKTOP

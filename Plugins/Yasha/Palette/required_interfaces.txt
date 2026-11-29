@@ -1,0 +1,5 @@
+# При загрузке
+IID_DESKTOP
+
+# При отрисовке кнопок через UIFramework
+IID_RENDERER

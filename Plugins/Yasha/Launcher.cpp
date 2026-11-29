@@ -1,14 +1,17 @@
 #include "Desktop.hpp"
 #include "Document.hpp"
+#include "IStorage.hpp"
 #include "Core/ApplicationCore.hpp"
 
 #include <filesystem>
 #include <fstream> 
+#include <string>
 #include <system_error>
 
 static constexpr const char* PLUGINS_LIST_FILENAME = "plugins_list.txt";
 
-int main() {
+int main(int argc, char* argv[]) {
+    const std::string file_path = argc > 1 ? std::filesystem::absolute(argv[1]).string() : "drawing.json";
     // Плагины и их ресурсы задаются относительно каталога приложения.
     std::error_code path_error;
     const auto executable = std::filesystem::canonical("/proc/self/exe", path_error);
@@ -33,7 +36,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    ApplicationCore::Error error = initializeDesktop();
+    ApplicationCore::Error error = initializeDesktop(file_path);
     if (error != ApplicationCore::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Desktop initialization failed: %s",
@@ -64,17 +67,17 @@ int main() {
         ApplicationCore::log(ApplicationCore::LogLevel::OK, "'%s' loaded", plugin_file.c_str());
     }
 
-    if (std::filesystem::exists("drawing.json"))
+    if (std::filesystem::exists(file_path))
     {
-        IDocument* document = nullptr;
+        Yasha::IDocumentStorage* storage = nullptr;
         auto& core = ApplicationCore::instance();
-        if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) != ApplicationCore::Error::SUCCESS ||
-            document == nullptr)
+        if (core.queryInterface(Yasha::IID_DOCUMENT_STORAGE, reinterpret_cast<void**>(&storage)) !=
+                ApplicationCore::Error::SUCCESS ||
+            storage == nullptr)
         {
             return EXIT_FAILURE;
         }
-        auto* yasha_document = dynamic_cast<Yasha::Document*>(document);
-        if (yasha_document == nullptr || !yasha_document->load())
+        if (!storage->loadFrom(file_path))
         {
             return EXIT_FAILURE;
         }

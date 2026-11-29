@@ -1,9 +1,11 @@
 #include "Desktop.hpp"
 #include "Document.hpp"
+#include "IStorage.hpp"
 
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IToolManager.hpp"
+#include "QueryInterface.hpp"
 
 #include <memory>
 #include <utility>
@@ -13,11 +15,11 @@ IDesktop::Error Desktop::add(std::unique_ptr<TObject> object)
 {
     if (object == nullptr || object->parent() != nullptr || object.get() == this)
     {
-        return Error::INVALID_ARGS;
+        return IDesktop::Error::INVALID_ARGS;
     }
 
     addChild(std::move(object));
-    return Error::SUCCESS;
+    return IDesktop::Error::SUCCESS;
 }
 
 IDesktop::Error Desktop::remove(TObject::ID object_id)
@@ -26,10 +28,10 @@ IDesktop::Error Desktop::remove(TObject::ID object_id)
     if (ApplicationCore::instance().queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&registered_document)) ==
         ApplicationCore::Error::SUCCESS)
     {
-        const auto* document_object = dynamic_cast<const TObject*>(registered_document);
-        if (document_object != nullptr && document_object->id() == object_id)
+        const auto* document_controller = dynamic_cast<const Yasha::CDocument*>(registered_document);
+        if (document_controller != nullptr && document_controller->widget().id() == object_id)
         {
-            return Error::INVALID_ARGS;
+            return IDesktop::Error::INVALID_ARGS;
         }
     }
 
@@ -38,19 +40,22 @@ IDesktop::Error Desktop::remove(TObject::ID object_id)
         if ((*it)->id() == object_id)
         {
             children().erase(it);
-            return Error::SUCCESS;
+            return IDesktop::Error::SUCCESS;
         }
     }
-    return Error::OBJECT_NOT_FOUND;
+    return IDesktop::Error::OBJECT_NOT_FOUND;
 }
 
-bool Desktop::processEvent(const IInputPump::Event& event)
-{
-    if (std::holds_alternative<IInputPump::EventQuit>(event))
-    {
+bool Desktop::processEvent(const IInputPump::Event &event) {
+
+    auto* storage = queryInterface<Yasha::IDocumentStorage>(Yasha::IID_DOCUMENT_STORAGE);
+
+    if (std::holds_alternative<IInputPump::EventQuit>(event)) {
+        storage->saveTo(file_path_);
         ApplicationCore::instance().stop();
         return true;
     }
+
     if (const auto* key = std::get_if<IInputPump::EventKeyboard>(&event);
         key != nullptr && key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
         key->key() == IInputPump::EventKeyboard::Key::S)
@@ -59,18 +64,14 @@ bool Desktop::processEvent(const IInputPump::Event& event)
         if (keyboard.hasModifiers(IInputPump::EventKeyboard::Modifier::LEFT_CTRL) ||
             keyboard.hasModifiers(IInputPump::EventKeyboard::Modifier::RIGHT_CTRL))
         {
-            IDocument* interface = nullptr;
-            if (ApplicationCore::instance().queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&interface)) ==
-                ApplicationCore::Error::SUCCESS)
+            if (storage != nullptr)
             {
-                if (auto* document = dynamic_cast<Yasha::Document*>(interface))
-                {
-                    document->save();
-                }
+                storage->saveTo(file_path_);
             }
             return true;
         }
     }
+
     if (processEventChildren(event))
     {
         return true;
@@ -91,7 +92,7 @@ void Desktop::render()
     renderChildren();
 }
 
-ApplicationCore::Error initializeDesktop()
+ApplicationCore::Error initializeDesktop(std::string file_path)
 {
     auto& core     = ApplicationCore::instance();
     void* existing = nullptr;
@@ -101,9 +102,10 @@ ApplicationCore::Error initializeDesktop()
         return ApplicationCore::Error::INTERFACE_ALREADY_EXISTS;
     }
 
-    auto       desktop   = std::make_unique<Desktop>();
-    auto*      interface = static_cast<IDesktop*>(desktop.get());
-    const auto error     = core.registerInterface(IID_DESKTOP, interface);
+    auto desktop = std::make_unique<Desktop>(std::move(file_path));
+    static std::unique_ptr<CDesktop> controller;
+    auto next_controller = std::make_unique<CDesktop>(*desktop);
+    const auto error = core.registerInterface(IID_DESKTOP, static_cast<IDesktop*>(next_controller.get()));
 
     if (error != ApplicationCore::Error::SUCCESS)
     {
@@ -111,5 +113,6 @@ ApplicationCore::Error initializeDesktop()
     }
 
     core.pushModal(std::move(desktop));
+    controller = std::move(next_controller);
     return ApplicationCore::Error::SUCCESS;
 }

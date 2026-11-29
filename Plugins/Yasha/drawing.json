@@ -4,51 +4,6 @@
 		{
 			"color" : 
 			[
-				0,
-				0,
-				0,
-				255
-			],
-			"rotation" : 0.0,
-			"scale_x" : 156.5,
-			"scale_y" : 238.0,
-			"type" : "rectangle",
-			"x" : 312.5,
-			"y" : 461.0
-		},
-		{
-			"color" : 
-			[
-				0,
-				0,
-				0,
-				255
-			],
-			"rotation" : 0.0,
-			"scale_x" : 144.0,
-			"scale_y" : 107.5,
-			"type" : "ellipse",
-			"x" : 644.0,
-			"y" : 199.5
-		},
-		{
-			"color" : 
-			[
-				255,
-				255,
-				255,
-				255
-			],
-			"rotation" : 0.0,
-			"scale_x" : 105.0,
-			"scale_y" : 185.0,
-			"type" : "ellipse",
-			"x" : 719.0,
-			"y" : 570.0
-		},
-		{
-			"color" : 
-			[
 				255,
 				255,
 				255,
@@ -64,17 +19,137 @@
 		{
 			"color" : 
 			[
-				255,
-				255,
-				255,
+				0,
+				0,
+				0,
 				255
 			],
 			"rotation" : 0.0,
-			"scale_x" : 160.5,
-			"scale_y" : 108.0,
+			"scale_x" : 497.0,
+			"scale_y" : 379.5,
 			"type" : "ellipse",
-			"x" : 710.5,
-			"y" : 877.0
+			"x" : 1700.0,
+			"y" : 967.5
+		},
+		{
+			"color" : 
+			[
+				0,
+				0,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 241.5,
+			"scale_y" : 127.5,
+			"type" : "ellipse",
+			"x" : 1425.5,
+			"y" : 519.5
+		},
+		{
+			"color" : 
+			[
+				0,
+				0,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 107.0,
+			"scale_y" : 44.5,
+			"type" : "ellipse",
+			"x" : 1387.0,
+			"y" : 494.5
+		},
+		{
+			"color" : 
+			[
+				0,
+				0,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 441.0,
+			"scale_y" : 74.5,
+			"type" : "rectangle",
+			"x" : 1341.0,
+			"y" : 272.5
+		},
+		{
+			"color" : 
+			[
+				0,
+				0,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 70.5,
+			"scale_y" : 55.5,
+			"type" : "rectangle",
+			"x" : 1746.5,
+			"y" : 55.5
+		},
+		{
+			"color" : 
+			[
+				0,
+				0,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 15.5,
+			"scale_y" : 558.0,
+			"type" : "rectangle",
+			"x" : 2540.5,
+			"y" : 568.0
+		},
+		{
+			"color" : 
+			[
+				0,
+				255,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 148.0,
+			"scale_y" : 187.0,
+			"type" : "ellipse",
+			"x" : 1551.0,
+			"y" : 847.0
+		},
+		{
+			"color" : 
+			[
+				0,
+				255,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 82.5,
+			"scale_y" : 205.0,
+			"type" : "ellipse",
+			"x" : 1236.5,
+			"y" : 1230.0
+		},
+		{
+			"color" : 
+			[
+				0,
+				255,
+				0,
+				255
+			],
+			"rotation" : 0.0,
+			"scale_x" : 216.5,
+			"scale_y" : 98.0,
+			"type" : "ellipse",
+			"x" : 1037.5,
+			"y" : 1164.0
 		}
 	],
 	"version" : 1

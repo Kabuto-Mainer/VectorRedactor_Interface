@@ -2,22 +2,11 @@
 
 #include "Interfaces/IDesktop.hpp"
 
-#include <array>
+#include <utility>
 #include <variant>
 
 namespace Yasha
 {
-namespace
-{
-constexpr std::array COLORS{
-    IRenderer::Color::BLACK,       IRenderer::Color::WHITE,      IRenderer::Color::RED,
-    IRenderer::Color::GREEN,       IRenderer::Color::BLUE,       IRenderer::Color::YELLOW,
-    IRenderer::Color::CYAN,        IRenderer::Color::MAGENTA,    IRenderer::Color::ORANGE,
-    IRenderer::Color::PURPLE,      IRenderer::Color::PINK,       IRenderer::Color::BROWN,
-    IRenderer::Color::GRAY,        IRenderer::Color::LIGHT_GRAY, IRenderer::Color::DARK_GRAY,
-    IRenderer::Color::TRANSPARENT,
-};
-} // namespace
 
 class Palette::SelectColorCommand final : public ACommand
 {
@@ -52,17 +41,17 @@ public:
     }
 };
 
-Palette::Palette(const BoxF& window, float margin) : pool_(Vec2F{}, UI::ButtonPoolDirection::VERTICAL)
+Palette::Palette(const Vec2F& position, std::vector<IRenderer::Color> colors) :
+    pool_(Vec2F{}, UI::ButtonPoolDirection::VERTICAL), colors_(std::move(colors))
 {
-    const Vec2F position{window.right() - margin - UI::BUTTON_SIZE, window.top() + margin};
-    setBox(BoxF(position, position + Vec2F{UI::BUTTON_SIZE, UI::BUTTON_SIZE * COLORS.size()}));
+    setBox(BoxF(position, position + Vec2F{UI::BUTTON_SIZE, UI::BUTTON_SIZE * colors_.size()}));
     pool_.setParent(this);
-    commands_.reserve(COLORS.size());
+    commands_.reserve(colors_.size());
     
-    for (std::size_t index = 0; index < COLORS.size(); ++index)
+    for (std::size_t index = 0; index < colors_.size(); ++index)
     {
         commands_.push_back(std::make_unique<SelectColorCommand>(*this, index));
-        pool_.add(std::make_unique<SwatchButton>(BoxF(Vec2F{UI::BUTTON_SIZE}), *commands_.back(), COLORS[index]));
+        pool_.add(std::make_unique<SwatchButton>(BoxF(Vec2F{UI::BUTTON_SIZE}), *commands_.back(), colors_[index]));
     }
 
     selectColor(0);
@@ -80,7 +69,7 @@ void Palette::render()
 
 IRenderer::Color Palette::selectedColor() const
 {
-    return COLORS[selected_index_];
+    return colors_[selected_index_];
 }
 
 void Palette::selectColor(std::size_t index)
@@ -94,9 +83,13 @@ void Palette::selectColor(std::size_t index)
     }
 }
 
-ApplicationCore::Error initializePalette(const BoxF& window, float margin)
+ApplicationCore::Error initializePalette(const Vec2F& position, std::vector<IRenderer::Color> colors)
 {
     auto& core = ApplicationCore::instance();
+    if (colors.empty())
+    {
+        return ApplicationCore::Error::INVALID_ARGS;
+    }
     void* existing = nullptr;
     if (core.queryInterface(IID_PALETTE, &existing) == ApplicationCore::Error::SUCCESS)
     {
@@ -110,20 +103,23 @@ ApplicationCore::Error initializePalette(const BoxF& window, float margin)
         return ApplicationCore::Error::INTERFACE_NOT_FOUND;
     }
 
-    auto palette = std::make_unique<Palette>(window, margin);
-    auto* interface = static_cast<IPalette*>(palette.get());
+    auto palette = std::make_unique<Palette>(position, std::move(colors));
+    static std::unique_ptr<CPalette> controller;
+    auto next_controller = std::make_unique<CPalette>(*palette);
     const auto id = palette->id();
     if (desktop->add(std::move(palette)) != IDesktop::Error::SUCCESS)
     {
         return ApplicationCore::Error::INVALID_ARGS;
     }
 
-    const auto error = core.registerInterface(IID_PALETTE, interface);
+    const auto error = core.registerInterface(IID_PALETTE, static_cast<IPalette*>(next_controller.get()));
     if (error != ApplicationCore::Error::SUCCESS)
     {
         desktop->remove(id);
+        return error;
     }
-    return error;
+    controller = std::move(next_controller);
+    return ApplicationCore::Error::SUCCESS;
 }
 
 } // namespace UI

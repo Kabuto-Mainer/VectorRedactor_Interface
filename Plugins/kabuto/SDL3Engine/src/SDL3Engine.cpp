@@ -12,10 +12,12 @@
 #include <SDL3_gfx/SDL3_gfxPrimitives.h>
 #include <SDL3_image/SDL_image.h>
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <json/json.h>
 #include <numbers>
 #include <optional>
@@ -40,12 +42,6 @@ constexpr int   ELLIPSE_SEGMENTS    = 72;
 constexpr float VECTOR_ARROW_LENGTH = 10.0F;
 constexpr float VECTOR_ARROW_ANGLE  = 25.0F * std::numbers::pi_v<float> / 180.0F;
 constexpr float RAD_TO_DEG          = 180.0F / std::numbers::pi_v<float>;
-
-/*
- * SDL3_gfx's ellipse primitive computes its scanlines with Sint32 and becomes
- * wrong for radii above ~1024 (the overscan squares overflow). Large ellipses
- * are therefore drawn as polygons instead.
- */
 constexpr float MAX_ELLIPSE_PRIMITIVE_RADIUS = 512.0F;
 
 void logSdlError(const char* what)
@@ -55,9 +51,10 @@ void logSdlError(const char* what)
 
 struct EngineConfig
 {
-    int   logical_width  = 1'920;
-    int   logical_height = 1'080;
-    float desktop_usage  = 0.9F;
+    int         logical_width   = 1'920;
+    int         logical_height  = 1'080;
+    float       desktop_usage   = 0.9F;
+    std::size_t text_cache_size = 256;
 };
 
 std::filesystem::path executableDirectory()
@@ -136,14 +133,19 @@ EngineConfig loadEngineConfig(const std::filesystem::path& path)
         logInvalidConfigField(path, "desktop_usage");
     }
 
+    const Json::Value& text_cache_size = root["text_cache_size"];
+    if (text_cache_size.isUInt())
+    {
+        config.text_cache_size = text_cache_size.asUInt();
+    }
+    else if (!text_cache_size.isNull())
+    {
+        logInvalidConfigField(path, "text_cache_size");
+    }
+
     return config;
 }
 
-/*
- * SDL3_gfx primitives set the renderer draw blend mode themselves (NONE for
- * opaque colors, BLEND otherwise). Restore the previous state afterwards so
- * the engine's rendering is not affected by an earlier gfx call.
- */
 class RenderBlendModeGuard final
 {
 public:
@@ -864,6 +866,8 @@ SDL3Engine::SDL3Engine()
 {
     const EngineConfig config = loadEngineConfig(configFilePath());
 
+    text_cache_capacity_ = config.text_cache_size;
+
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
         logSdlError("SDL_Init failed");
@@ -895,6 +899,11 @@ SDL3Engine::~SDL3Engine()
         {
             TTF_CloseFont(instance.second);
         }
+    }
+
+    for (auto& entry : text_cache_list_)
+    {
+        SDL_DestroyTexture(entry.second.texture);
     }
 
     closeWindow();
@@ -1007,6 +1016,58 @@ TTF_Font* SDL3Engine::fontInstance(FontID font_id, int size)
     return instance;
 }
 
+std::size_t SDL3Engine::TextCacheKeyHash::operator()(const TextCacheKey& key) const
+{
+    std::size_t seed = 0;
+
+    const auto mix = [&seed](std::size_t value)
+    {
+        seed ^= value + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
+    };
+
+    mix(std::hash<FontID>{}(key.font));
+    mix(static_cast<std::size_t>(key.font_size));
+    mix(std::hash<std::string>{}(key.text));
+    mix(static_cast<std::size_t>(key.color.r));
+    mix(static_cast<std::size_t>(key.color.g));
+    mix(static_cast<std::size_t>(key.color.b));
+    mix(static_cast<std::size_t>(key.color.a));
+    mix(static_cast<std::size_t>(key.h_align));
+    mix(static_cast<std::size_t>(key.overflow_action));
+    mix(static_cast<std::size_t>(std::bit_cast<uint32_t>(key.line_spacing)));
+    mix(static_cast<std::size_t>(key.wrap));
+    mix(static_cast<std::size_t>(key.max_width));
+    mix(static_cast<std::size_t>(key.max_height));
+
+    return seed;
+}
+
+SDL3Engine::CachedText* SDL3Engine::findCachedText(const TextCacheKey& key)
+{
+    auto it = text_cache_map_.find(key);
+    if (it == text_cache_map_.end())
+    {
+        return nullptr;
+    }
+
+    text_cache_list_.splice(text_cache_list_.begin(), text_cache_list_, it->second);
+    return &it->second->second;
+}
+
+void SDL3Engine::storeCachedText(const TextCacheKey& key, SDL_Texture* texture, int width, int height)
+{
+    text_cache_list_.emplace_front(key, CachedText{texture, width, height});
+    text_cache_map_[key] = text_cache_list_.begin();
+
+    while (text_cache_list_.size() > text_cache_capacity_)
+    {
+        const auto& back = text_cache_list_.back();
+        SDL_DestroyTexture(back.second.texture);
+        text_cache_map_.erase(back.first);
+        text_cache_list_.pop_back();
+    }
+}
+
 /* ------------------ public methods ------------------ */
 
 bool SDL3Engine::isValid() const
@@ -1026,6 +1087,12 @@ std::optional<IRenderer::TextureID> SDL3Engine::loadTexture(const std::string& f
         return std::nullopt;
     }
 
+    const auto cached = texture_by_name_.find(filename);
+    if (cached != texture_by_name_.end())
+    {
+        return cached->second;
+    }
+
     SDL_Texture* texture = IMG_LoadTexture(renderer_, filename.c_str());
     if (texture == nullptr)
     {
@@ -1040,6 +1107,7 @@ std::optional<IRenderer::TextureID> SDL3Engine::loadTexture(const std::string& f
 
     const TextureID id = next_texture_id_++;
     textures_[id]      = texture;
+    texture_by_name_.emplace(filename, id);
 
     return id;
 }
@@ -1052,6 +1120,12 @@ std::optional<IRenderer::FontID> SDL3Engine::loadFont(const std::string& filenam
         return std::nullopt;
     }
 
+    const auto cached = font_by_name_.find(filename);
+    if (cached != font_by_name_.end())
+    {
+        return cached->second;
+    }
+
     TTF_Font* probe = TTF_OpenFont(filename.c_str(), FONT_PROBE_SIZE);
     if (probe == nullptr)
     {
@@ -1061,6 +1135,7 @@ std::optional<IRenderer::FontID> SDL3Engine::loadFont(const std::string& filenam
 
     const FontID id = next_font_id_++;
     fonts_[id]      = Font{filename, {{FONT_PROBE_SIZE, probe}}};
+    font_by_name_.emplace(filename, id);
 
     return id;
 }
@@ -1264,6 +1339,38 @@ void SDL3Engine::clear()
     }
 }
 
+void SDL3Engine::pushClip(const BoxF& box)
+{
+    assert(renderer_);
+
+    SDL_Rect previous = {};
+    SDL_GetRenderClipRect(renderer_, &previous);
+    clip_stack_.push_back(previous);
+
+    const SDL_Rect clip = {
+        static_cast<int>(std::floor(box.left())),
+        static_cast<int>(std::floor(box.top())),
+        static_cast<int>(std::ceil(box.size().x())),
+        static_cast<int>(std::ceil(box.size().y())),
+    };
+    SDL_SetRenderClipRect(renderer_, &clip);
+}
+
+void SDL3Engine::popClip()
+{
+    assert(renderer_);
+
+    if (clip_stack_.empty())
+    {
+        SDL_SetRenderClipRect(renderer_, nullptr);
+        return;
+    }
+
+    const SDL_Rect previous = clip_stack_.back();
+    clip_stack_.pop_back();
+    SDL_SetRenderClipRect(renderer_, &previous);
+}
+
 void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::string& text, const TextFormat& format,
                             float angle)
 {
@@ -1293,67 +1400,101 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         return;
     }
 
-    int       font_size = format.font_size;
-    TTF_Font* font      = fontInstance(format.font, font_size);
-    if (font == nullptr)
+    const TextCacheKey key{format.font, format.font_size, text, color, format.h_align,
+                           format.overflow_action, format.line_spacing, format.wrap, max_width, max_height};
+
+    SDL_Texture* texture = nullptr;
+    int          block_w = 0;
+    int          block_h = 0;
+    bool         owns    = false;
+
+    if (text_cache_capacity_ > 0)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Font %llu is not loaded or can not be opened",
-                             static_cast<unsigned long long>(format.font));
-        return;
-    }
-
-    TextBlock block = layoutBlock(font, text, format, max_width);
-
-    if (format.overflow_action == TextOverflowAction::FONTSIZELESS &&
-        (block.width > max_width || block.height > max_height))
-    {
-        int best_size = 0;
-        int low       = MIN_FONT_SIZE;
-        int high      = font_size - 1;
-
-        while (low <= high)
+        CachedText* cached = findCachedText(key);
+        if (cached != nullptr)
         {
-            const int middle    = low + (high - low) / 2;
-            TTF_Font* candidate = fontInstance(format.font, middle);
-
-            if (candidate == nullptr)
-            {
-                high = middle - 1;
-                continue;
-            }
-
-            const TextBlock candidate_block = layoutBlock(candidate, text, format, max_width);
-            if (candidate_block.width <= max_width && candidate_block.height <= max_height)
-            {
-                best_size = middle;
-                low       = middle + 1;
-            }
-            else
-            {
-                high = middle - 1;
-            }
-        }
-
-        if (best_size > 0)
-        {
-            TTF_Font* reduced_font = fontInstance(format.font, best_size);
-
-            if (reduced_font != nullptr)
-            {
-                font  = reduced_font;
-                block = layoutBlock(font, text, format, max_width);
-            }
+            texture = cached->texture;
+            block_w = cached->width;
+            block_h = cached->height;
         }
     }
-    else if (format.overflow_action == TextOverflowAction::TAILREPLACE)
-    {
-        applyTailReplacement(font, block, max_width, max_height);
-    }
 
-    SDL_Texture* texture = createTextTexture(renderer_, font, block, color, format.h_align);
     if (texture == nullptr)
     {
-        return;
+        int       font_size = format.font_size;
+        TTF_Font* font      = fontInstance(format.font, font_size);
+        if (font == nullptr)
+        {
+            ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Font %llu is not loaded or can not be opened",
+                                 static_cast<unsigned long long>(format.font));
+            return;
+        }
+
+        TextBlock block = layoutBlock(font, text, format, max_width);
+
+        if (format.overflow_action == TextOverflowAction::FONTSIZELESS &&
+            (block.width > max_width || block.height > max_height))
+        {
+            int best_size = 0;
+            int low       = MIN_FONT_SIZE;
+            int high      = font_size - 1;
+
+            while (low <= high)
+            {
+                const int middle    = low + (high - low) / 2;
+                TTF_Font* candidate = fontInstance(format.font, middle);
+
+                if (candidate == nullptr)
+                {
+                    high = middle - 1;
+                    continue;
+                }
+
+                const TextBlock candidate_block = layoutBlock(candidate, text, format, max_width);
+                if (candidate_block.width <= max_width && candidate_block.height <= max_height)
+                {
+                    best_size = middle;
+                    low       = middle + 1;
+                }
+                else
+                {
+                    high = middle - 1;
+                }
+            }
+
+            if (best_size > 0)
+            {
+                TTF_Font* reduced_font = fontInstance(format.font, best_size);
+
+                if (reduced_font != nullptr)
+                {
+                    font  = reduced_font;
+                    block = layoutBlock(font, text, format, max_width);
+                }
+            }
+        }
+        else if (format.overflow_action == TextOverflowAction::TAILREPLACE)
+        {
+            applyTailReplacement(font, block, max_width, max_height);
+        }
+
+        texture = createTextTexture(renderer_, font, block, color, format.h_align);
+        if (texture == nullptr)
+        {
+            return;
+        }
+
+        block_w = block.width;
+        block_h = block.height;
+
+        if (text_cache_capacity_ > 0)
+        {
+            storeCachedText(key, texture, block_w, block_h);
+        }
+        else
+        {
+            owns = true;
+        }
     }
 
     float block_x = left;
@@ -1364,10 +1505,10 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         case TextHAlign::LEFT:
             break;
         case TextHAlign::RIGHT:
-            block_x += width - static_cast<float>(block.width);
+            block_x += width - static_cast<float>(block_w);
             break;
         case TextHAlign::CENTER:
-            block_x += (width - static_cast<float>(block.width)) / 2.0F;
+            block_x += (width - static_cast<float>(block_w)) / 2.0F;
             break;
     }
 
@@ -1376,14 +1517,14 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         case TextWAlign::TOP:
             break;
         case TextWAlign::BOTTOM:
-            block_y += height - static_cast<float>(block.height);
+            block_y += height - static_cast<float>(block_h);
             break;
         case TextWAlign::CENTER:
-            block_y += (height - static_cast<float>(block.height)) / 2.0F;
+            block_y += (height - static_cast<float>(block_h)) / 2.0F;
             break;
     }
 
-    const SDL_FRect dst = {block_x, block_y, static_cast<float>(block.width), static_cast<float>(block.height)};
+    const SDL_FRect dst = {block_x, block_y, static_cast<float>(block_w), static_cast<float>(block_h)};
 
     const SDL_Rect clip = {
         static_cast<int>(std::floor(left)),
@@ -1413,7 +1554,11 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
     }
 
     SDL_SetRenderClipRect(renderer_, nullptr);
-    SDL_DestroyTexture(texture);
+
+    if (owns)
+    {
+        SDL_DestroyTexture(texture);
+    }
 }
 
 SDL3Engine& SDL3Engine::instance()
@@ -1468,6 +1613,13 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
     if (ApplicationCore::instance().registerInterface(IID_VERTEX_RENDERER,
                                                       static_cast<Kabuto::IVertexRenderer*>(&engine)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return false;
+    }
+
+    if (ApplicationCore::instance().registerInterface(IID_RENDERER_CLIP,
+                                                      static_cast<Kabuto::IRendererClip*>(&engine)) !=
         ApplicationCore::Error::SUCCESS)
     {
         return false;

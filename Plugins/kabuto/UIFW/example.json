@@ -19,7 +19,12 @@
         "menu_item_width": 120.0,
         "menu_item_height": 28.0,
         "pool_gap": 4.0,
-        "pool_drag_edge": 2.0
+        "pool_drag_edge": 2.0,
+        "scrollbar_width": 12.0,
+        "scrollbar_min_thumb": 24.0,
+        "scroll_step": 24.0,
+        "focus_border_width": 2.0,
+        "caret_width": 2.0
     },
     "palette": {
         "lightness_threshold": 0.5,
