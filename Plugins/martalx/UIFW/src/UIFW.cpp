@@ -158,6 +158,100 @@ void FramedWindow::render()
 	renderer->renderRectLines(IRenderer::Color::DARK_GRAY, ::globalBox(*this));
 }
 
+/* TextWindow */
+
+TextWindow::TextWindow(const BoxF &box, const IRenderer::Color &color/* = IRenderer::Color::TRANSPARENT) */)
+	: BlankWindow(box, color)
+{ }
+
+void TextWindow::setText(const Text &text)
+{
+	text_ = text;
+}
+
+void TextWindow::clear()
+{
+	text_.clear();
+}
+
+void TextWindow::render()
+{
+	BlankWindow::render();
+	text_.render(::globalBox(*this));
+}
+
+/* CloseableWindow */
+
+CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &background/* = IRenderer::Color::GRAY */)
+	: FramedWindow(box, background)
+{
+	const auto close_button_size = Vec2F(20.0F, 20.0F);
+	const auto close_button_box = BoxF(Vec2F(box.size().x() - close_button_size.x(), 0), Vec2F(box.size().x(), close_button_size.y()));
+
+	auto close_button = std::make_unique<StandardButton>(close_button_box, Icon("./images/close.png"));
+
+	const auto on_press = [this]() -> void
+	{
+		at_closing_();
+		ApplicationCore::instance().removeObject(this->id());
+	};
+	close_button->connectOnPress(on_press);
+
+	addChild(std::move(close_button));
+}
+
+void CloseableWindow::connectAtClosing(std::function<void ()> callback)
+{
+	at_closing_.subscribe(callback);
+}
+
+/* StatusBar */
+
+StatusBar::StatusBar()
+	: FramedWindow(BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F))
+{ }
+
+void StatusBar::print(IStatusBar::Status status, const Text &caption)
+{
+	status_ = status;
+	caption_ = caption;
+}
+
+void StatusBar::clear()
+{
+	caption_ = Text::empty();
+}
+
+void StatusBar::render()
+{
+	const auto theme_info = IRenderer::Color { .r = 0, .g = 255, .b = 0, .a = 50 };
+	const auto theme_warning = IRenderer::Color { .r = 255, .g = 255, .b = 0, .a = 50 };
+	const auto theme_error = IRenderer::Color { .r = 255, .g = 0, .b = 0, .a = 50 };
+
+	IStatusBar *status_bar = nullptr;
+	auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	switch(status_)
+	{
+		case IStatusBar::Status::INFO:
+			setBackground(theme_info);
+			break;
+		case IStatusBar::Status::WARNING:
+			setBackground(theme_warning);
+			break;
+		case IStatusBar::Status::ERROR:
+			setBackground(theme_error);
+			break;
+
+		default:
+			assert(0 && "Unreachable");
+	}
+
+	FramedWindow::render();
+	caption_.render(::globalBox(*this));
+}
+
 /* AButton */
 
 AButton::AButton(const BoxF &box)
@@ -264,6 +358,44 @@ void AButton::connectOnHover(std::function<void ()> callback)
 	on_hover_.subscribe(callback);
 }
 
+/* TexturedButton */
+
+TexturedButton::TexturedButton(const BoxF &box, const Icons &icons)
+	: icons_(icons)
+{
+	setBox(box);
+}
+
+TexturedButton::TexturedButton(const Icons& icons)
+	: TexturedButton(BoxF {}, icons)
+{ }
+
+void TexturedButton::render()
+{
+	IRenderer*             renderer = nullptr;
+	ApplicationCore::Error error =
+		ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	switch (state())
+	{
+		case State::NORMAL:
+			icons_.normal.render(::globalBox(*this));
+			break;
+		case State::HOVERED:
+			icons_.hovered.render(::globalBox(*this));
+			break;
+		case State::PRESSED:
+			icons_.pressed.render(::globalBox(*this));
+			break;
+
+		default:
+			assert(0 && "Unreachable");
+	}
+
+	renderChildren();
+}
+
 /* StandardButton */
 
 StandardButton::StandardButton(const BoxF &box, const Icon &icon)
@@ -334,6 +466,43 @@ void ToggleButton::render()
 	}
 
 	StandardButton::render();
+}
+
+/* MoveableButton */
+
+MoveableButton::MoveableButton(const BoxF &box, const Icon &icon)
+	: StandardButton(box, icon)
+{ }
+
+void MoveableButton::move(const Vec2F &center)
+{
+	// ISSUE: non constant BoxF
+	auto new_box = box();
+	new_box.setCenter(center);
+	setBox(new_box);
+}
+
+void MoveableButton::connectOnMotion(std::function<void(const Vec2F &)> callback)
+{
+	on_motion_.subscribe(callback);
+}
+
+bool MoveableButton::processEvent(const IInputPump::Event &event)
+{
+	if(!std::holds_alternative<IInputPump::EventMouse>(event))
+	{
+		return false;
+	}
+
+	const auto &event_mouse = std::get<IInputPump::EventMouse>(event);
+
+	if(state() == State::PRESSED && event_mouse.type() == IInputPump::EventMouse::Type::MOTION)
+	{
+		on_motion_(event_mouse.cursorPos());
+		return true;
+	}
+
+	return StandardButton::processEvent(event);
 }
 
 /* ASwitcher */
@@ -436,91 +605,6 @@ AButton::ID VerticalSwitcher::addButton(const Icon &icon)
 	return addToggleButton(button_box, icon);
 }
 
-/* TexturedButton */
-
-TexturedButton::TexturedButton(const BoxF &box, const Icons &icons)
-	: icons_(icons)
-{
-	setBox(box);
-}
-
-TexturedButton::TexturedButton(const Icons& icons)
-	: TexturedButton(BoxF {}, icons)
-{ }
-
-void TexturedButton::render()
-{
-	IRenderer*             renderer = nullptr;
-	ApplicationCore::Error error =
-		ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
-	assert(error == ApplicationCore::Error::SUCCESS);
-
-	switch (state())
-	{
-		case State::NORMAL:
-			icons_.normal.render(::globalBox(*this));
-			break;
-		case State::HOVERED:
-			icons_.hovered.render(::globalBox(*this));
-			break;
-		case State::PRESSED:
-			icons_.pressed.render(::globalBox(*this));
-			break;
-
-		default:
-			assert(0 && "Unreachable");
-	}
-
-	renderChildren();
-}
-
-/* StatusBar */
-
-StatusBar::StatusBar()
-	: FramedWindow(BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F))
-{ }
-
-void StatusBar::print(IStatusBar::Status status, const Text &caption)
-{
-	status_ = status;
-	caption_ = caption;
-}
-
-void StatusBar::clear()
-{
-	caption_ = Text::empty();
-}
-
-void StatusBar::render()
-{
-	const auto theme_info = IRenderer::Color { .r = 0, .g = 255, .b = 0, .a = 50 };
-	const auto theme_warning = IRenderer::Color { .r = 255, .g = 255, .b = 0, .a = 50 };
-	const auto theme_error = IRenderer::Color { .r = 255, .g = 0, .b = 0, .a = 50 };
-
-	IStatusBar *status_bar = nullptr;
-	auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
-	assert(error == ApplicationCore::Error::SUCCESS);
-
-	switch(status_)
-	{
-		case IStatusBar::Status::INFO:
-			setBackground(theme_info);
-			break;
-		case IStatusBar::Status::WARNING:
-			setBackground(theme_warning);
-			break;
-		case IStatusBar::Status::ERROR:
-			setBackground(theme_error);
-			break;
-
-		default:
-			assert(0 && "Unreachable");
-	}
-
-	FramedWindow::render();
-	caption_.render(::globalBox(*this));
-}
-
 /* Slider */
 
 Slider::Slider(const Vec2F &left_top, float value/* = 0.0F */)
@@ -597,87 +681,23 @@ float Slider::value() const
 	return value_;
 }
 
-/* MoveableButton */
+/* CaptionedSlider */
 
-MoveableButton::MoveableButton(const BoxF &box, const Icon &icon)
-	: StandardButton(box, icon)
-{ }
-
-void MoveableButton::move(const Vec2F &center)
+CaptionedSlider::CaptionedSlider(std::function<CaptionCallback> get_caption, const Vec2F &left_top, float value/* = 0.0F */)
+	: Slider(left_top, value), get_caption_(get_caption)
 {
-	// ISSUE: non constant BoxF
-	auto new_box = box();
-	new_box.setCenter(center);
-	setBox(new_box);
+	auto text_window = std::make_unique<TextWindow>(BoxF(Vec2F(0, WIDGET_SIZE.y()), Vec2F(CAPTION_SIZE.x(), WIDGET_SIZE.y() + CAPTION_SIZE.y())));
+	text_window_id_ = text_window->id();
+
+	addChild(std::move(text_window));
 }
 
-void MoveableButton::connectOnMotion(std::function<void(const Vec2F &)> callback)
+void CaptionedSlider::render()
 {
-	on_motion_.subscribe(callback);
-}
+	auto *text_window = static_cast<TextWindow *>(ApplicationCore::instance().findObject(text_window_id_));
+	assert(text_window);
 
-bool MoveableButton::processEvent(const IInputPump::Event &event)
-{
-	if(!std::holds_alternative<IInputPump::EventMouse>(event))
-	{
-		return false;
-	}
-
-	const auto &event_mouse = std::get<IInputPump::EventMouse>(event);
-
-	if(state() == State::PRESSED && event_mouse.type() == IInputPump::EventMouse::Type::MOTION)
-	{
-		on_motion_(event_mouse.cursorPos());
-		return true;
-	}
-
-	return StandardButton::processEvent(event);
-}
-
-/* CloseableWindow */
-
-CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &background/* = IRenderer::Color::GRAY */)
-	: FramedWindow(box, background)
-{
-	const auto close_button_size = Vec2F(20.0F, 20.0F);
-	const auto close_button_box = BoxF(Vec2F(box.size().x() - close_button_size.x(), 0), Vec2F(box.size().x(), close_button_size.y()));
-
-	auto close_button = std::make_unique<StandardButton>(close_button_box, Icon("./images/close.png"));
-
-	const auto on_press = [this]() -> void
-	{
-		at_closing_();
-		ApplicationCore::instance().removeObject(this->id());
-	};
-	close_button->connectOnPress(on_press);
-
-	addChild(std::move(close_button));
-}
-
-void CloseableWindow::connectAtClosing(std::function<void ()> callback)
-{
-	at_closing_.subscribe(callback);
-}
-
-/* TextWindow */
-
-TextWindow::TextWindow(const BoxF &box, const IRenderer::Color &color/* = IRenderer::Color::TRANSPARENT) */)
-	: BlankWindow(box, color)
-{ }
-
-void TextWindow::setText(const Text &text)
-{
-	text_ = text;
-}
-
-void TextWindow::clear()
-{
-	text_.clear();
-}
-
-void TextWindow::render()
-{
-	BlankWindow::render();
-	text_.render(::globalBox(*this));
+	text_window->setText(get_caption_());
+	Slider::render();
 }
 

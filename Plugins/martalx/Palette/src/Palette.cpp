@@ -6,6 +6,7 @@
 #include "UIFW/UIFW.hpp"
 #include "Interfaces/Package.hpp"
 #include <cassert>
+#include <cstdint>
 #include <memory>
 
 using namespace MartAlx;
@@ -73,6 +74,7 @@ void Palette::Node::customColorButtonAction()
 
 		palette->setColor(new_color);
 	};
+
 	const auto get_color = []() -> IRenderer::Color
 	{
 		IPalette *palette = nullptr;
@@ -82,14 +84,23 @@ void Palette::Node::customColorButtonAction()
 		return palette->color();
 	};
 
+	const auto get_color_caption = [](float color_value) -> UIFW::Text
+	{
+		return UIFW::Text(std::format("{}", static_cast<uint8_t>(color_value)));
+	};
+
 	auto window = std::make_unique<UIFW::CloseableWindow>(BoxF(300.0F, 300.0F, 700.0F, 700.0F));
 
 	const auto current_color = get_color();
 
-	auto red_slider = std::make_unique<UIFW::Slider>(Vec2F(0.0F, 0.0F), current_color.r / 255.0F);
-	auto green_slider = std::make_unique<UIFW::Slider>(Vec2F(50.0F, 0.0F), current_color.g / 255.0F);
-	auto blue_slider = std::make_unique<UIFW::Slider>(Vec2F(100.0F, 0.0F), current_color.b / 255.0F);
-	auto alpha_slider = std::make_unique<UIFW::Slider>(Vec2F(150.0F, 0.0F), current_color.a / 255.0F);
+	auto red_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().r); },
+			Vec2F(0.0F, 0.0F), current_color.r / 255.0F);
+	auto green_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().g); },
+			Vec2F(50.0F, 0.0F), current_color.g / 255.0F);
+	auto blue_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().b); },
+			Vec2F(100.0F, 0.0F), current_color.b / 255.0F);
+	auto alpha_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().a); },
+			Vec2F(150.0F, 0.0F), current_color.a / 255.0F);
 
 	red_slider->connectOnTuning([set_color, get_color](float value)
 			{ auto color = get_color(); color.r = 255*value; set_color(color); });
@@ -104,11 +115,6 @@ void Palette::Node::customColorButtonAction()
 			{ auto color = get_color(); color.a = 255*value; set_color(color); });
 
 	const auto caption_size = Vec2F(red_slider->box().size().x(), 5.0F);
-
-	auto red_caption = std::make_unique<UIFW::TextWindow>(BoxF(red_slider->box().bottomLeft(), red_slider->box().bottomLeft() + caption_size));
-	auto green_caption = std::make_unique<UIFW::TextWindow>(BoxF(green_slider->box().bottomLeft(), green_slider->box().bottomLeft() + caption_size));
-	auto blue_caption = std::make_unique<UIFW::TextWindow>(BoxF(blue_slider->box().bottomLeft(), blue_slider->box().bottomLeft() + caption_size));
-	auto alpha_caption = std::make_unique<UIFW::TextWindow>(BoxF(alpha_slider->box().bottomLeft(), alpha_slider->box().bottomLeft() + caption_size));
 
 	window->addChild(std::move(red_slider));
 	window->addChild(std::move(green_slider));

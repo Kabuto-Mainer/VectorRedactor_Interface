@@ -105,9 +105,10 @@ class StatusBar : public FramedWindow
 
 		void render() override final;
 
-	private:
+	protected:
 		inline static const auto WIDGET_SIZE = BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F);
 
+	private:
 		Text caption_ = Text::empty();
 		IStatusBar::Status status_ = IStatusBar::Status::INFO;
 };
@@ -251,10 +252,11 @@ class Slider : public FramedWindow
 		void setValue(float value);
 		float value() const;
 
-	private:
+	protected:
 		inline static const auto WIDGET_SIZE = Vec2F(50.0F, 100.0F);
 		inline static const auto SLIDER_BUTTON_SIZE = Vec2F(50.0F, 10.0F);
 
+	private:
 		ID slider_button_id_;
 		float value_;
 		Signal<float> on_tuning_;
@@ -263,7 +265,18 @@ class Slider : public FramedWindow
 class CaptionedSlider : public Slider
 {
 	public:
+		using CaptionCallback = Text();
 
+		explicit CaptionedSlider(std::function<CaptionCallback> get_caption, const Vec2F &left_top, float value = 0.0F);
+
+		void render() override;
+
+	protected:
+		inline static const auto CAPTION_SIZE = Vec2F(WIDGET_SIZE.x(), 20.0F);
+
+	private:
+		ID text_window_id_;
+		std::function<CaptionCallback> get_caption_;
 };
 
 }
