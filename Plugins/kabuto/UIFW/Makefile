@@ -1,8 +1,9 @@
 CXX       := clang++
 CXXFLAGS  := -std=c++23 -fPIC -g -Wall -Wextra
-INCLUDES  := -Iinclude -I../../../SDK -I.
+INCLUDES  := -Iinclude -I../../../SDK -I../../../Plugins/ -I.
 SRCS      := src/UIFW.cpp
 BASE_NAME := libkabuto_UIFW
+LDLIBS   := -ldl -ljsoncpp
 
 UNAME_S := $(shell uname -s)
 
@@ -18,7 +19,7 @@ all: $(TARGET)
 
 $(TARGET): $(SRCS)
 	@echo "[Building $(TARGET) on $(UNAME_S)]"
-	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRCS) $(LDFLAGS) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRCS) $(LDFLAGS) -o $(TARGET) $(LDLIBS)
 
 clean:
 	rm -rf $(BASE_NAME).so $(BASE_NAME).dylib *.dSYM

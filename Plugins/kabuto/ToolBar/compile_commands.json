@@ -1,0 +1,22 @@
+[
+  {
+    "file": "src/ToolBar.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-Iinclude",
+      "-I../../../SDK",
+      "-I../../../",
+      "-I.",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-o",
+      "libkabuto_ToolBar.so",
+      "src/ToolBar.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/ToolBar",
+    "output": "libkabuto_ToolBar.so"
+  }
+]

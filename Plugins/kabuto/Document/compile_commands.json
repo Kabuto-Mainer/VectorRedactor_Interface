@@ -1,0 +1,21 @@
+[
+  {
+    "file": "src/Document.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-fpic",
+      "-Iinclude",
+      "-I../../../SDK",
+      "-I.",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-o",
+      "libkabuto_Document.so",
+      "src/Document.cpp"
+    ],
+    "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/Document",
+    "output": "libkabuto_Document.so"
+  }
+]
