@@ -22,10 +22,7 @@ class StatusBar final : public IStatusBar
 
 		static StatusBar &instance();
 
-		Status status() const override;
-		void setStatus(Status status) override;
-
-		void print(Status status, const char *fmt, ...) override;
+		void print(Status status, const std::string &str) override;
 		void clear() override;
 };
 

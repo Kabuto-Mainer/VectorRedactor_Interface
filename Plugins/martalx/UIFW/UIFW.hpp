@@ -2,6 +2,7 @@
 
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
+#include "StatusBar/IStatusBar.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Signal.hpp"
 #include "Utils/TWidget.hpp"
@@ -24,6 +25,23 @@ class Icon
 
 	private:
 		IRenderer::TextureID texture_;
+};
+
+class Caption
+{
+	public:
+		explicit Caption(const std::string &str, const IRenderer::Color &color = IRenderer::Color::BLACK);
+
+		static Caption empty();
+
+		void render(const BoxF &box) const;
+
+	private:
+		static constexpr auto FONT_FILENAME = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
+
+		IRenderer::FontID font_;
+		std::string str_;
+		IRenderer::Color color_;
 };
 
 class BlankWindow : public TWidget
@@ -161,16 +179,16 @@ class TexturedButton : public AButton
 class StatusBar : public BlankWindow
 {
 	public:
-		StatusBar(const IRenderer::TextFormat &text_format);
+		StatusBar();
 
-		void print(const std::string &str);
+		void print(IStatusBar::Status status, const Caption &caption);
 		void clear();
 
 		void render() override final;
 
 	private:
-		IRenderer::TextFormat text_format_;
-		std::string str_;
+		Caption caption_ = Caption::empty();
+		IStatusBar::Status status_ = IStatusBar::Status::INFO;
 };
 
 //class CloseableWindow : public BlankWindow

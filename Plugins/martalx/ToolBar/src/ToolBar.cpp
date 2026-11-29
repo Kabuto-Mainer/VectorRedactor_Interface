@@ -8,6 +8,7 @@
 #include "StatusBar/IStatusBar.hpp"
 #include "UIFW/UIFW.hpp"
 #include <cassert>
+#include <format>
 #include <memory>
 
 using namespace MartAlx;
@@ -77,6 +78,7 @@ bool ToolBar::Node::processEvent(const IInputPump::Event &event)
 
 void ToolBar::Node::addToolButton(IToolManager::ATool::ID tool_id, IRenderer::TextureID texture_id)
 {
+	// ISSUE: tool name
 	auto *found = ApplicationCore::instance().findObject(switcher_id_);
 	assert(found);
 
@@ -91,11 +93,13 @@ void ToolBar::Node::addToolButton(IToolManager::ATool::ID tool_id, IRenderer::Te
 			return;
 		}
 
+		ApplicationCore::log(ApplicationCore::LogLevel::OK, "selected tool with id = %d", tool_id);
+
 		IStatusBar *status_bar = nullptr;
 		auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
 		assert(error == ApplicationCore::Error::SUCCESS);
-		status_bar->print(IStatusBar::Status::WARNING, "selected tool with id = %d", tool_id);
-		ApplicationCore::log(ApplicationCore::LogLevel::OK, "selected tool with id = %d", tool_id);
+
+		status_bar->print(IStatusBar::Status::INFO, std::format("Tool #{}", tool_id));
 
 		IToolManager *tool_manager = nullptr;
 		error = ApplicationCore::instance().queryInterface(IID_TOOL_MANAGER, reinterpret_cast<void **>(&tool_manager));

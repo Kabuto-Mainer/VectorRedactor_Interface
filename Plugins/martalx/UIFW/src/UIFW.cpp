@@ -8,8 +8,8 @@
 #include "Utils/Vec2F.hpp"
 #include "StatusBar/IStatusBar.hpp"
 
+#include <algorithm>
 #include <cassert>
-#include <cstdarg>
 #include <memory>
 #include <string>
 #include <variant>
@@ -59,6 +59,42 @@ void Icon::render(const BoxF& box) const
 	assert(error == ApplicationCore::Error::SUCCESS);
 
 	renderer->renderTexture(texture_, box);
+}
+
+/* Caption */
+
+Caption::Caption(const std::string &str/* = "" */, const IRenderer::Color &color/* = IRenderer::Color::BLACK*/)
+{
+	IRenderer *renderer = nullptr;
+	auto error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	auto font = renderer->loadFont(FONT_FILENAME);
+	if(!font.has_value())
+	{
+		ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to load font '%s'", FONT_FILENAME);
+		return;
+	}
+
+	font_ = *font;
+	str_ = str;
+	color_ = color;
+}
+
+Caption Caption::empty()
+{
+	return Caption("");
+}
+
+void Caption::render(const BoxF &box) const
+{
+	const auto font_size_pt = static_cast<int>(0.5F * std::min(box.size().x()/str_.length(), box.size().y()));
+
+	IRenderer *renderer = nullptr;
+	auto error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	renderer->renderText(color_, box, str_, IRenderer::TextFormat { .font = font_, .font_size = font_size_pt });
 }
 
 /* BlankWindow */
@@ -406,18 +442,19 @@ void TexturedButton::render()
 
 /* StatusBar */
 
-StatusBar::StatusBar(const IRenderer::TextFormat &text_format)
-	: BlankWindow(BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F)), text_format_(text_format)
+StatusBar::StatusBar()
+	: BlankWindow(BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F))
 { }
 
-void StatusBar::print(const std::string &str)
+void StatusBar::print(IStatusBar::Status status, const Caption &caption)
 {
-	str_ = str;
+	status_ = status;
+	caption_ = caption;
 }
 
 void StatusBar::clear()
 {
-	str_.clear();
+	caption_ = Caption::empty();
 }
 
 void StatusBar::render()
@@ -430,8 +467,7 @@ void StatusBar::render()
 	auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
 	assert(error == ApplicationCore::Error::SUCCESS);
 
-	const auto status = status_bar->status();
-	switch(status)
+	switch(status_)
 	{
 		case IStatusBar::Status::INFO:
 			setBackground(theme_info);
@@ -448,11 +484,6 @@ void StatusBar::render()
 	}
 
 	BlankWindow::render();
-
-	IRenderer *renderer = nullptr;
-	error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
-	assert(error == ApplicationCore::Error::SUCCESS);
-
-	renderer->renderText(IRenderer::Color::BLACK, ::globalBox(*this), str_, text_format_);
+	caption_.render(::globalBox(*this));
 }
 
