@@ -11,9 +11,14 @@ namespace Yasha
 class Palette::SelectColorCommand final : public ACommand
 {
 public:
-    SelectColorCommand(Palette& palette, std::size_t index) : palette_(palette), index_(index) {}
+    SelectColorCommand(Palette& palette, std::size_t index) : palette_(palette), index_(index)
+    {
+    }
 
-    void execute() const override { palette_.selectColor(index_); }
+    void execute() const override
+    {
+        palette_.selectColor(index_);
+    }
 
 private:
     Palette&    palette_;
@@ -23,15 +28,15 @@ private:
 class Palette::SwatchButton final : public UI::ColorButton
 {
 public:
-    SwatchButton(const BoxF& box, ACommand& command, IRenderer::Color color) :
-        ColorButton(box, command, color)
+    SwatchButton(const BoxF& box, ACommand& command, IRenderer::Color color) : ColorButton(box, command, color)
     {
     }
 
     bool processEvent(const IInputPump::Event& event) override
     {
         const auto* mouse = std::get_if<IInputPump::EventMouse>(&event);
-        if (mouse == nullptr || mouse->type() != IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING ||
+        if (mouse == nullptr ||
+            mouse->type() != IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING ||
             !globalBox().contains(mouse->cursorPos()))
         {
             return false;
@@ -47,7 +52,7 @@ Palette::Palette(const Vec2F& position, std::vector<IRenderer::Color> colors) :
     setBox(BoxF(position, position + Vec2F{UI::BUTTON_SIZE, UI::BUTTON_SIZE * colors_.size()}));
     pool_.setParent(this);
     commands_.reserve(colors_.size());
-    
+
     for (std::size_t index = 0; index < colors_.size(); ++index)
     {
         commands_.push_back(std::make_unique<SelectColorCommand>(*this, index));
@@ -74,11 +79,12 @@ IRenderer::Color Palette::selectedColor() const
 
 void Palette::selectColor(std::size_t index)
 {
-    selected_index_ = index;
+    selected_index_          = index;
     std::size_t button_index = 0;
     for (const auto& child : pool_.buttons())
     {
-        static_cast<UI::Button&>(*child).setState(button_index == index ? UI::ButtonState::PRESSED : UI::ButtonState::NO_PRESSED);
+        static_cast<UI::Button&>(*child).setState(button_index == index ? UI::ButtonState::PRESSED :
+                                                                          UI::ButtonState::NO_PRESSED);
         ++button_index;
     }
 }
@@ -103,10 +109,10 @@ ApplicationCore::Error initializePalette(const Vec2F& position, std::vector<IRen
         return ApplicationCore::Error::INTERFACE_NOT_FOUND;
     }
 
-    auto palette = std::make_unique<Palette>(position, std::move(colors));
+    auto                             palette = std::make_unique<Palette>(position, std::move(colors));
     static std::unique_ptr<CPalette> controller;
-    auto next_controller = std::make_unique<CPalette>(*palette);
-    const auto id = palette->id();
+    auto                             next_controller = std::make_unique<CPalette>(*palette);
+    const auto                       id              = palette->id();
     if (desktop->add(std::move(palette)) != IDesktop::Error::SUCCESS)
     {
         return ApplicationCore::Error::INVALID_ARGS;
@@ -122,4 +128,4 @@ ApplicationCore::Error initializePalette(const Vec2F& position, std::vector<IRen
     return ApplicationCore::Error::SUCCESS;
 }
 
-} // namespace UI
+} // namespace Yasha

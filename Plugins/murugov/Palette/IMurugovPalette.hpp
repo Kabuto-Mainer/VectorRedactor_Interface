@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IID.hpp"
+#include "Interfaces/IRenderer.hpp"
 
 namespace Murugov
 {
-    
+
 constexpr static const IID IID_PALETTE = 6;
 
 class IPalette

@@ -20,7 +20,7 @@ public:
     IStatusBar& operator=(const IStatusBar&) = delete;
     IStatusBar& operator=(IStatusBar&&)      = delete;
 
-    virtual void setStatusText(const std::string& text) = 0;
+    virtual void setStatusText(const std::string& text)          = 0;
     virtual void setActiveToolName(const std::string& tool_name) = 0;
 }; // IStatusBar
 

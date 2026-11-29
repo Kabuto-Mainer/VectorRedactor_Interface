@@ -3,7 +3,7 @@
 #include "Interfaces/IID.hpp"
 #include "Utils/BoxF.hpp"
 
-constexpr static const IID IID_RENDERER_CLIP = 0x00cfe3064f498cd1;
+constexpr static const IID IID_RENDERER_CLIP = 0x00'CF'E3'06'4F'49'8C'D1;
 
 namespace Kabuto
 {

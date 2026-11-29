@@ -6,7 +6,9 @@
 #include <memory>
 #include <utility>
 
-namespace Yasha {
+namespace Yasha
+{
+
 void Document::addShape(std::unique_ptr<IDocument::TShape> shape)
 {
     if (shape == nullptr || shape->parent() != nullptr)
@@ -45,7 +47,8 @@ void Document::accept(IDocument::Visitor& visitor) const
 {
     for (const auto& child : children())
     {
-        if (const auto* shape = dynamic_cast<const IDocument::TShape*>(child.get()); shape != nullptr && !visitor.visit(*shape))
+        if (const auto* shape = dynamic_cast<const IDocument::TShape*>(child.get());
+            shape != nullptr && !visitor.visit(*shape))
         {
             return;
         }
@@ -72,10 +75,10 @@ ApplicationCore::Error initializeDocument()
         return ApplicationCore::Error::INTERFACE_NOT_FOUND;
     }
 
-    auto document = std::make_unique<Document>();
-    const TObject::ID id = document->id();
+    auto                              document = std::make_unique<Document>();
+    const TObject::ID                 id       = document->id();
     static std::unique_ptr<CDocument> controller;
-    auto next_controller = std::make_unique<CDocument>(*document);
+    auto                              next_controller = std::make_unique<CDocument>(*document);
     if (desktop->add(std::move(document)) != IDesktop::Error::SUCCESS)
     {
         return ApplicationCore::Error::INVALID_ARGS;
@@ -90,4 +93,5 @@ ApplicationCore::Error initializeDocument()
     controller = std::move(next_controller);
     return ApplicationCore::Error::SUCCESS;
 }
+
 } // namespace Yasha

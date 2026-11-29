@@ -1,9 +1,9 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Utils/BoxF.hpp"
@@ -31,8 +31,14 @@ class TextColorComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 4;
 
-    IRenderer::Color color() const { return color_; }
-    void             setColor(const IRenderer::Color& color) { color_ = color; }
+    IRenderer::Color color() const
+    {
+        return color_;
+    }
+    void setColor(const IRenderer::Color& color)
+    {
+        color_ = color;
+    }
 
 protected:
     IRenderer::Color color_ = IRenderer::Color::WHITE;
@@ -43,8 +49,14 @@ class TextFormatComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 6;
 
-    const IRenderer::TextFormat& getFormat() const { return format_; }
-    void                         setFormat(const IRenderer::TextFormat& format) { format_ = format; }
+    const IRenderer::TextFormat& getFormat() const
+    {
+        return format_;
+    }
+    void setFormat(const IRenderer::TextFormat& format)
+    {
+        format_ = format;
+    }
 
 protected:
     IRenderer::TextFormat format_{
@@ -71,15 +83,21 @@ public:
     TextShape(const std::string& text, IRenderer::FontID font_id, IRenderer::Color color = IRenderer::Color::WHITE);
     ~TextShape() override = default;
 
-    const std::string& text() const { return text_; }
-    void               setText(const std::string& text);
+    const std::string& text() const
+    {
+        return text_;
+    }
+    void setText(const std::string& text);
 
     bool processEvent(const IInputPump::Event& event) override;
     void render() override;
 
     bool   hitTest(Vec2F const& pos) const override;
     BoxF   axesAlignedBoundingBox() const override;
-    TypeID tid() const override { return TEXT_SHAPE_ID; }
+    TypeID tid() const override
+    {
+        return TEXT_SHAPE_ID;
+    }
 
     Error queryComponent(IDocument::AShapeComponent::ID coid, IDocument::AShapeComponent** component) override;
     Error queryComponent(IDocument::AShapeComponent::ID     coid,
@@ -104,7 +122,10 @@ public:
     TextTool& operator=(const TextTool&) = delete;
     TextTool& operator=(TextTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
 
@@ -133,8 +154,7 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline TextShape::TextShape(const std::string& text, IRenderer::FontID font_id, IRenderer::Color color)
-    : text_(text)
+inline TextShape::TextShape(const std::string& text, IRenderer::FontID font_id, IRenderer::Color color) : text_(text)
 {
     setColor(color);
     format_.font = font_id;
@@ -169,11 +189,11 @@ inline void TextShape::recalculateBounds()
     }
     max_chars = std::max(max_chars, curr_chars);
 
-    const float cur_h       = std::max(std::abs(scaling().y()), 16.0F);
-    const float line_h      = cur_h / static_cast<float>(std::max(line_count, 1));
-    const float char_w      = line_h * 0.38F;
-    const float desired_w   = std::max(MIN_WIDTH, static_cast<float>(max_chars) * char_w + 16.0F);
-    const float desired_h   = static_cast<float>(line_count) * std::max(line_h, 24.0F);
+    const float cur_h     = std::max(std::abs(scaling().y()), 16.0F);
+    const float line_h    = cur_h / static_cast<float>(std::max(line_count, 1));
+    const float char_w    = line_h * 0.38F;
+    const float desired_w = std::max(MIN_WIDTH, static_cast<float>(max_chars) * char_w + 16.0F);
+    const float desired_h = static_cast<float>(line_count) * std::max(line_h, 24.0F);
 
     const Vec2F old_tl = transform().transformPoint({-0.5F, -0.5F});
     setScaling({desired_w, desired_h});
@@ -289,8 +309,8 @@ inline IDocument::TShape::Error TextShape::queryComponent(IDocument::AShapeCompo
 
 /* ====================== TextTool Implementation ====================== */
 
-inline TextTool::TextTool(ID tool_id, IDocument& document, IRenderer& renderer, IRenderer::FontID font_id)
-    : id_(tool_id), document_(document), renderer_(renderer), font_id_(font_id)
+inline TextTool::TextTool(ID tool_id, IDocument& document, IRenderer& renderer, IRenderer::FontID font_id) :
+    id_(tool_id), document_(document), renderer_(renderer), font_id_(font_id)
 {
 }
 
@@ -407,32 +427,56 @@ inline std::optional<char> TextTool::keyToChar(IInputPump::EventKeyboard key)
 
     switch (k)
     {
-        case Key::NUM_1:        return shift ? '!' : '1';
-        case Key::NUM_2:        return shift ? '@' : '2';
-        case Key::NUM_3:        return shift ? '#' : '3';
-        case Key::NUM_4:        return shift ? '$' : '4';
-        case Key::NUM_5:        return shift ? '%' : '5';
-        case Key::NUM_6:        return shift ? '^' : '6';
-        case Key::NUM_7:        return shift ? '&' : '7';
-        case Key::NUM_8:        return shift ? '*' : '8';
-        case Key::NUM_9:        return shift ? '(' : '9';
-        case Key::NUM_0:        return shift ? ')' : '0';
+        case Key::NUM_1:
+            return shift ? '!' : '1';
+        case Key::NUM_2:
+            return shift ? '@' : '2';
+        case Key::NUM_3:
+            return shift ? '#' : '3';
+        case Key::NUM_4:
+            return shift ? '$' : '4';
+        case Key::NUM_5:
+            return shift ? '%' : '5';
+        case Key::NUM_6:
+            return shift ? '^' : '6';
+        case Key::NUM_7:
+            return shift ? '&' : '7';
+        case Key::NUM_8:
+            return shift ? '*' : '8';
+        case Key::NUM_9:
+            return shift ? '(' : '9';
+        case Key::NUM_0:
+            return shift ? ')' : '0';
 
-        case Key::SPACE:        return ' ';
-        case Key::TAB:          return '\t';
-        case Key::ENTER:        return '\n';
+        case Key::SPACE:
+            return ' ';
+        case Key::TAB:
+            return '\t';
+        case Key::ENTER:
+            return '\n';
 
-        case Key::MINUS:        return shift ? '_' : '-';
-        case Key::EQUALS:       return shift ? '+' : '=';
-        case Key::LEFTBRACKET:  return shift ? '{' : '[';
-        case Key::RIGHTBRACKET: return shift ? '}' : ']';
-        case Key::BACKSLASH:    return shift ? '|' : '\\';
-        case Key::NONUSHASH:    return shift ? '~' : '#';
-        case Key::SEMICOLON:    return shift ? ':' : ';';
-        case Key::APOSTROPHE:   return shift ? '"' : '\'';
-        case Key::COMMA:        return shift ? '<' : ',';
-        case Key::PERIOD:       return shift ? '>' : '.';
-        case Key::SLASH:        return shift ? '?' : '/';
+        case Key::MINUS:
+            return shift ? '_' : '-';
+        case Key::EQUALS:
+            return shift ? '+' : '=';
+        case Key::LEFTBRACKET:
+            return shift ? '{' : '[';
+        case Key::RIGHTBRACKET:
+            return shift ? '}' : ']';
+        case Key::BACKSLASH:
+            return shift ? '|' : '\\';
+        case Key::NONUSHASH:
+            return shift ? '~' : '#';
+        case Key::SEMICOLON:
+            return shift ? ':' : ';';
+        case Key::APOSTROPHE:
+            return shift ? '"' : '\'';
+        case Key::COMMA:
+            return shift ? '<' : ',';
+        case Key::PERIOD:
+            return shift ? '>' : '.';
+        case Key::SLASH:
+            return shift ? '?' : '/';
 
         default:
             return std::nullopt;
@@ -596,9 +640,9 @@ inline void TextTool::render()
     const float line_h = h / static_cast<float>(std::max(total_lines, 1));
     const float char_w = line_h * 0.38F;
 
-    const float norm_x   = std::clamp(-0.5F + (4.0F + static_cast<float>(col_chars) * char_w) / w, -0.48F, 0.48F);
-    const float norm_y1  = -0.5F + (static_cast<float>(caret_line) * line_h + 4.0F) / h;
-    const float norm_y2  = -0.5F + (static_cast<float>(caret_line + 1) * line_h - 4.0F) / h;
+    const float norm_x  = std::clamp(-0.5F + (4.0F + static_cast<float>(col_chars) * char_w) / w, -0.48F, 0.48F);
+    const float norm_y1 = -0.5F + (static_cast<float>(caret_line) * line_h + 4.0F) / h;
+    const float norm_y2 = -0.5F + (static_cast<float>(caret_line + 1) * line_h - 4.0F) / h;
 
     const Vec2F caret_top = toDocGlobal(m.transformPoint({norm_x, norm_y1}));
     const Vec2F caret_bot = toDocGlobal(m.transformPoint({norm_x, norm_y2}));

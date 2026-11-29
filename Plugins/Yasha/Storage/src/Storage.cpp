@@ -1,12 +1,12 @@
-#include "IStorage.hpp"
-
-#include "Core/ApplicationCore.hpp"
 #include "Storage.hpp"
 
-#include <json/json.h>
+#include "Core/ApplicationCore.hpp"
+#include "IStorage.hpp"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <json/json.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -15,21 +15,27 @@
 
 namespace
 {
+
 using Shape = IDocument::TShape;
 
 struct ShapeType
 {
-    std::string name;
+    std::string                             name;
     Yasha::IShapeSerializerRegistry::Loader loader;
-    Yasha::IShapeSerializerRegistry::Saver saver;
+    Yasha::IShapeSerializerRegistry::Saver  saver;
 };
 
 class SaveVisitor final : public IDocument::Visitor
 {
 public:
-    SaveVisitor(const std::map<Shape::TypeID, ShapeType>& types, Json::Value& shapes) : types_(types), shapes_(shapes) {}
+    SaveVisitor(const std::map<Shape::TypeID, ShapeType>& types, Json::Value& shapes) : types_(types), shapes_(shapes)
+    {
+    }
 
-    bool visit(Shape& shape) override { return visit(static_cast<const Shape&>(shape)); }
+    bool visit(Shape& shape) override
+    {
+        return visit(static_cast<const Shape&>(shape));
+    }
 
     bool visit(const Shape& shape) override
     {
@@ -57,18 +63,24 @@ public:
         return true;
     }
 
-    bool ok() const { return ok_; }
+    bool ok() const
+    {
+        return ok_;
+    }
 
 private:
     const std::map<Shape::TypeID, ShapeType>& types_;
-    Json::Value& shapes_;
-    bool ok_ = true;
+    Json::Value&                              shapes_;
+    bool                                      ok_ = true;
 };
 
 class ShapeIdsVisitor final : public IDocument::Visitor
 {
 public:
-    bool visit(Shape& shape) override { return visit(static_cast<const Shape&>(shape)); }
+    bool visit(Shape& shape) override
+    {
+        return visit(static_cast<const Shape&>(shape));
+    }
     bool visit(const Shape& shape) override
     {
         ids.push_back(shape.id());
@@ -80,7 +92,9 @@ public:
 class Storage final : public Yasha::IDocumentStorage, public Yasha::IShapeSerializerRegistry
 {
 public:
-    explicit Storage(IDocument& document) : document_(document) {}
+    explicit Storage(IDocument& document) : document_(document)
+    {
+    }
 
     bool registerShape(Shape::TypeID type, std::string name, Loader loader, Saver saver) override
     {
@@ -107,7 +121,7 @@ public:
         }
         Json::Value root;
         root["version"] = 1;
-        root["shapes"] = Json::arrayValue;
+        root["shapes"]  = Json::arrayValue;
         SaveVisitor visitor(types_, root["shapes"]);
         document_.accept(visitor);
         if (!visitor.ok())
@@ -116,7 +130,7 @@ public:
         }
 
         const std::string temporary = path + ".tmp";
-        std::ofstream file(temporary, std::ios::trunc);
+        std::ofstream     file(temporary, std::ios::trunc);
         if (!file)
         {
             ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Cannot open %s for writing", temporary.c_str());
@@ -150,11 +164,14 @@ public:
             ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Cannot open %s", path.c_str());
             return false;
         }
-        Json::Value root;
+        Json::Value             root;
         Json::CharReaderBuilder reader;
-        std::string errors;
-        if (!Json::parseFromStream(reader, file, &root, &errors) || !root.isObject() ||
-            !root["version"].isInt() || root["version"].asInt() != 1 || !root["shapes"].isArray())
+        std::string             errors;
+        if (!Json::parseFromStream(reader, file, &root, &errors) ||
+            !root.isObject() ||
+            !root["version"].isInt() ||
+            root["version"].asInt() != 1 ||
+            !root["shapes"].isArray())
         {
             ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Invalid %s: %s", path.c_str(), errors.c_str());
             return false;
@@ -169,8 +186,8 @@ public:
                 return false;
             }
             const std::string name = item["type"].asString();
-            const auto type = std::find_if(types_.begin(), types_.end(),
-                                           [&name](const auto& entry) { return entry.second.name == name; });
+            const auto        type = std::find_if(types_.begin(), types_.end(),
+                                                  [&name](const auto& entry) { return entry.second.name == name; });
             if (type == types_.end())
             {
                 ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Required shape plugin '%s' is not loaded",
@@ -182,8 +199,8 @@ public:
 
             if (shape == nullptr || shape->tid() != type->first)
             {
-                ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Invalid '%s' shape in %s",
-                                     name.c_str(), path.c_str());
+                ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Invalid '%s' shape in %s", name.c_str(),
+                                     path.c_str());
                 return false;
             }
             loaded.push_back(std::move(shape));
@@ -207,16 +224,18 @@ public:
     }
 
 private:
-    IDocument& document_;
+    IDocument&                         document_;
     std::map<Shape::TypeID, ShapeType> types_;
 };
+
 } // namespace
 
 namespace Yasha
 {
+
 bool initializeStorage()
 {
-    auto& core = ApplicationCore::instance();
+    auto&      core     = ApplicationCore::instance();
     IDocument* document = nullptr;
 
     if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) != ApplicationCore::Error::SUCCESS ||
@@ -229,8 +248,9 @@ bool initializeStorage()
     static Storage storage(*document);
     return core.registerInterface(Yasha::IID_DOCUMENT_STORAGE, static_cast<Yasha::IDocumentStorage*>(&storage)) ==
                ApplicationCore::Error::SUCCESS &&
-           core.registerInterface(Yasha::IID_SHAPE_SERIALIZER_REGISTRY,
-                                  static_cast<Yasha::IShapeSerializerRegistry*>(&storage)) ==
-               ApplicationCore::Error::SUCCESS;
+           core.registerInterface(
+               Yasha::IID_SHAPE_SERIALIZER_REGISTRY, static_cast<Yasha::IShapeSerializerRegistry*>(&storage)
+           ) == ApplicationCore::Error::SUCCESS;
 }
+
 } // namespace Yasha

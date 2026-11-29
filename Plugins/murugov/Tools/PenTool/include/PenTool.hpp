@@ -1,11 +1,11 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
@@ -27,8 +27,14 @@ class PenColorComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 4;
 
-    IRenderer::Color color() const { return color_; }
-    void             setColor(const IRenderer::Color& color) { color_ = color; }
+    IRenderer::Color color() const
+    {
+        return color_;
+    }
+    void setColor(const IRenderer::Color& color)
+    {
+        color_ = color;
+    }
 
 protected:
     IRenderer::Color color_ = IRenderer::Color::WHITE;
@@ -51,7 +57,10 @@ public:
 
     bool   hitTest(Vec2F const& pos) const override;
     BoxF   axesAlignedBoundingBox() const override;
-    TypeID tid() const override { return PEN_STROKE_SHAPE_ID; }
+    TypeID tid() const override
+    {
+        return PEN_STROKE_SHAPE_ID;
+    }
 
     Error queryComponent(IDocument::AShapeComponent::ID coid, IDocument::AShapeComponent** component) override;
     Error queryComponent(IDocument::AShapeComponent::ID     coid,
@@ -74,7 +83,10 @@ public:
     PenTool& operator=(const PenTool&) = delete;
     PenTool& operator=(PenTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
 
@@ -367,8 +379,7 @@ inline void PenTool::render()
 
     for (std::size_t i = 1; i < current_points_.size(); ++i)
     {
-        renderer_.renderLine(currentColor(), toDocGlobal(current_points_[i - 1]),
-            toDocGlobal(current_points_[i]));
+        renderer_.renderLine(currentColor(), toDocGlobal(current_points_[i - 1]), toDocGlobal(current_points_[i]));
     }
 }
 

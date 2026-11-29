@@ -1,4 +1,5 @@
 #include "SelectTool.hpp"
+
 #include "Document.hpp"
 
 #include <utility>

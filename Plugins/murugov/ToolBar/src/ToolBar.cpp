@@ -1,18 +1,18 @@
 #include "ToolBar.hpp"
 
+#include "../StatusBar/IMurugovStatusBar.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Utils/ACommand.hpp"
-#include "../StatusBar/IMurugovStatusBar.hpp"
 
-#include <utility>
-#include <variant>
+#include <dlfcn.h>
+#include <filesystem>
 #include <fstream>
 #include <regex>
 #include <sstream>
-#include <dlfcn.h>
-#include <filesystem>
+#include <utility>
+#include <variant>
 
 namespace Murugov
 {
@@ -32,8 +32,7 @@ public:
 class SelectToolCommand final : public ACommand
 {
 public:
-    SelectToolCommand(IToolManager& manager, IToolManager::ATool::ID tool_id)
-        : manager_(manager), tool_id_(tool_id)
+    SelectToolCommand(IToolManager& manager, IToolManager::ATool::ID tool_id) : manager_(manager), tool_id_(tool_id)
     {
     }
 
@@ -65,16 +64,17 @@ private:
 class ToolButton final : public UI::IconButton
 {
 public:
-    ToolButton(IRenderer::TextureID texture_id, std::unique_ptr<SelectToolCommand> command)
-        : UI::IconButton(Vec2F{}, Vec2F(UI::BUTTON_SIZE), *command, texture_id, IRenderer::Color::DARK_GRAY),
-          command_(std::move(command))
+    ToolButton(IRenderer::TextureID texture_id, std::unique_ptr<SelectToolCommand> command) :
+        UI::IconButton(Vec2F{}, Vec2F(UI::BUTTON_SIZE), *command, texture_id, IRenderer::Color::DARK_GRAY),
+        command_(std::move(command))
     {
     }
 
     bool processEvent(const IInputPump::Event& event) override
     {
         const auto* mouse = std::get_if<IInputPump::EventMouse>(&event);
-        if (mouse == nullptr || mouse->type() != IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING ||
+        if (mouse == nullptr ||
+            mouse->type() != IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING ||
             !globalBox().contains(mouse->cursorPos()))
         {
             return false;
@@ -152,16 +152,16 @@ ToolBar::ToolBar()
     }
 
     std::filesystem::path config_path = "tool_bar.json";
-    
+
     Dl_info info;
     if (dladdr(reinterpret_cast<void*>(&ToolBar::instance), &info) != 0 && info.dli_fname != nullptr)
     {
         config_path = std::filesystem::path(info.dli_fname).parent_path() / "tool_bar.json";
     }
-    
+
     const Config cfg = loadConfig(config_path.string());
-    
-    auto toolbar = std::make_unique<TToolBar>(Vec2F{cfg.anchor_x, cfg.anchor_y}, UI::ButtonPoolDirection::VERTICAL);        
+
+    auto toolbar = std::make_unique<TToolBar>(Vec2F{cfg.anchor_x, cfg.anchor_y}, UI::ButtonPoolDirection::VERTICAL);
     tool_bar_    = toolbar.get();
     toolbar_id_  = toolbar->id();
 
@@ -193,7 +193,7 @@ ToolBar::~ToolBar()
 
 ToolBar::Config ToolBar::loadConfig(const std::string& filepath)
 {
-    Config cfg;
+    Config        cfg;
     std::ifstream file(filepath);
     if (!file.is_open())
     {
@@ -201,7 +201,7 @@ ToolBar::Config ToolBar::loadConfig(const std::string& filepath)
         return cfg;
     }
 
-    
+
     std::stringstream buffer;
     buffer << file.rdbuf();
     const std::string content = buffer.str();
@@ -209,7 +209,7 @@ ToolBar::Config ToolBar::loadConfig(const std::string& filepath)
     auto extractFloat = [&content](const std::string& key, float default_val) -> float
     {
         const std::regex pattern("\"" + key + "\"\\s*:\\s*([-+]?[0-9]*\\.?[0-9]+)");
-        std::smatch match;
+        std::smatch      match;
         if (std::regex_search(content, match, pattern) && match.size() > 1)
         {
             try
@@ -263,8 +263,8 @@ void ToolBar::addTool(IToolManager::ATool::ID tool_id, IRenderer::TextureID text
         return;
     }
 
-    auto command = std::make_unique<SelectToolCommand>(*manager, tool_id);
-    auto button  = std::make_unique<ToolButton>(texture_id, std::move(command));
+    auto              command = std::make_unique<SelectToolCommand>(*manager, tool_id);
+    auto              button  = std::make_unique<ToolButton>(texture_id, std::move(command));
     const TObject::ID btn_id  = tool_bar_->addButton(std::move(button));
     tool_buttons_[tool_id]    = btn_id;
 }

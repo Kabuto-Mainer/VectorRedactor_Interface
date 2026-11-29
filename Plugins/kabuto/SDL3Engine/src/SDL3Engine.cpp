@@ -972,7 +972,7 @@ void SDL3Engine::drawPolygon(const std::vector<Vec2F>& points, const Color& colo
         ys.push_back(point.y());
     }
 
-    const auto count = static_cast<int>(points.size());
+    const auto                 count = static_cast<int>(points.size());
     const RenderBlendModeGuard restore_blend_mode(renderer_);
     const bool ok = filled ?
                         filledPolygonRGBA(renderer_, xs.data(), ys.data(), count, color.r, color.g, color.b, color.a) :
@@ -1127,12 +1127,12 @@ void SDL3Engine::renderEllipse(const Color& color, const BoxF& box, float angle)
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!filledEllipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b,
@@ -1151,12 +1151,12 @@ void SDL3Engine::renderEllipseLines(const Color& color, const BoxF& box, float a
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!ellipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b, color.a))
@@ -1498,16 +1498,16 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    if (ApplicationCore::instance().registerInterface(IID_VERTEX_RENDERER,
-                                                      static_cast<Kabuto::IVertexRenderer*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
+    if (ApplicationCore::instance().registerInterface(
+            IID_VERTEX_RENDERER, static_cast<Kabuto::IVertexRenderer*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
     {
         return false;
     }
 
-    if (ApplicationCore::instance().registerInterface(IID_RENDERER_CLIP,
-                                                      static_cast<Kabuto::IRendererClip*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
+    if (ApplicationCore::instance().registerInterface(
+            IID_RENDERER_CLIP, static_cast<Kabuto::IRendererClip*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
     {
         return false;
     }
