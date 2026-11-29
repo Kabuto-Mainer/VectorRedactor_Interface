@@ -27,12 +27,16 @@ class Icon
 		IRenderer::TextureID texture_;
 };
 
-class Caption
+class Text
 {
 	public:
-		explicit Caption(const std::string &str, const IRenderer::Color &color = IRenderer::Color::BLACK);
+		Text();
+		explicit Text(const std::string &str, const IRenderer::Color &color = IRenderer::Color::BLACK);
 
-		static Caption empty();
+		static Text empty();
+
+		void setStr(const std::string &str);
+		void clear();
 
 		void render(const BoxF &box) const;
 
@@ -47,10 +51,7 @@ class Caption
 class BlankWindow : public TWidget
 {
 	public:
-		BlankWindow() = default;
-		explicit BlankWindow(const BoxF &box);
-		explicit BlankWindow(const IRenderer::Color &background);
-		BlankWindow(const BoxF &box, const IRenderer::Color &background);
+		explicit BlankWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
 
 		void setBackground(const IRenderer::Color& background);
 
@@ -59,6 +60,56 @@ class BlankWindow : public TWidget
 
 	private:
 		IRenderer::Color background_;
+};
+
+class FramedWindow : public BlankWindow
+{
+	public:
+		explicit FramedWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
+
+		void render() override;
+};
+
+class TextWindow : public BlankWindow
+{
+	public:
+		explicit TextWindow(const BoxF &box, const IRenderer::Color &color = IRenderer::Color::TRANSPARENT);
+
+		void setText(const Text &text);
+		void clear();
+
+		void render() override;
+
+	private:
+		Text text_;
+};
+
+class CloseableWindow : public FramedWindow
+{
+	public:
+		explicit CloseableWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::GRAY);
+
+		void connectAtClosing(std::function<void()> callback);
+
+	private:
+		Signal<> at_closing_;
+};
+
+class StatusBar : public FramedWindow
+{
+	public:
+		StatusBar();
+
+		void print(IStatusBar::Status status, const Text &caption);
+		void clear();
+
+		void render() override final;
+
+	private:
+		inline static const auto WIDGET_SIZE = BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F);
+
+		Text caption_ = Text::empty();
+		IStatusBar::Status status_ = IStatusBar::Status::INFO;
 };
 
 class AButton : public TWidget
@@ -79,12 +130,29 @@ class AButton : public TWidget
 		void connectOnHover(std::function<void()> callback);
 
 		void render() override = 0;
-		bool processEvent(const IInputPump::Event& event) override final;
+		bool processEvent(const IInputPump::Event& event) override;
 
 	private:
 		State    state_ = State::NORMAL;
 		Signal<> on_press_;
 		Signal<> on_hover_;
+};
+
+class TexturedButton : public AButton
+{
+	public:
+		struct Icons
+		{
+			Icon normal, hovered, pressed;
+		};
+
+		explicit TexturedButton(const Icons& icons);
+		TexturedButton(const BoxF &box, const Icons &icons);
+
+		void render() override final;
+
+	private:
+		Icons icons_;
 };
 
 class StandardButton : public AButton
@@ -116,6 +184,19 @@ class ToggleButton : public StandardButton
 		std::function<bool()> is_toggled_;
 };
 
+class MoveableButton : public StandardButton
+{
+	public:
+		MoveableButton(const BoxF &box, const Icon &icon);
+
+		void move(const Vec2F &center);
+		void connectOnMotion(std::function<void(const Vec2F &)> callback);
+		bool processEvent(const IInputPump::Event &event) override;
+
+	private:
+		Signal<const Vec2F &> on_motion_;
+};
+
 class ASwitcher : public TWidget
 {
 	private:
@@ -123,6 +204,7 @@ class ASwitcher : public TWidget
 
 	protected:
 		Signal<ID> on_switch_;
+		Signal<ID> on_hover_;
 
 		ID addToggleButton(const BoxF &box, const Icon &icon);
 
@@ -132,6 +214,7 @@ class ASwitcher : public TWidget
 
 		virtual ID addButton(const Icon &icon) = 0;
 		void connectOnSwitch(std::function<void(ID)> callback);
+		void connectOnHover(std::function<void(ID)> callback);
 
 		void render() override final;
 		bool processEvent(const IInputPump::Event &event) override final;
@@ -159,47 +242,29 @@ class VerticalSwitcher : public ASwitcher
 		ID addButton(const Icon &icon) override final;
 };
 
-class TexturedButton : public AButton
+class Slider : public FramedWindow
 {
 	public:
-		struct Icons
-		{
-			Icon normal, hovered, pressed;
-		};
+		explicit Slider(const Vec2F &left_top, float value = 0.0F);
 
-		explicit TexturedButton(const Icons& icons);
-		TexturedButton(const BoxF &box, const Icons &icons);
-
-		void render() override final;
+		void connectOnTuning(std::function<void(float)> callback);
+		void setValue(float value);
+		float value() const;
 
 	private:
-		Icons icons_;
+		inline static const auto WIDGET_SIZE = Vec2F(50.0F, 100.0F);
+		inline static const auto SLIDER_BUTTON_SIZE = Vec2F(50.0F, 10.0F);
+
+		ID slider_button_id_;
+		float value_;
+		Signal<float> on_tuning_;
 };
 
-class StatusBar : public BlankWindow
+class CaptionedSlider : public Slider
 {
 	public:
-		StatusBar();
 
-		void print(IStatusBar::Status status, const Caption &caption);
-		void clear();
-
-		void render() override final;
-
-	private:
-		Caption caption_ = Caption::empty();
-		IStatusBar::Status status_ = IStatusBar::Status::INFO;
 };
-
-//class CloseableWindow : public BlankWindow
-//{
-//	private:
-//		static constexpr const char *CLOSE_BUTTON_FILENAME = "./images/close.png";
-//		static constexpr auto CLOSE_BUTTON_SIZE = Vec2F {  }
-//
-//	public:
-//		CloseableWindow();
-//};
 
 }
 

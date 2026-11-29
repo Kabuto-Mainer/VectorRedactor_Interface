@@ -2,39 +2,38 @@
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
+#include "StatusBar/IStatusBar.hpp"
 #include "UIFW/UIFW.hpp"
+#include <cassert>
+#include <format>
 #include <memory>
+
+using namespace MartAlx;
 
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
-	//auto blank_window = std::make_unique<BlankWindow>();
-	//blank_window->setBox(BoxF { 100, 100, 1000, 1000 });
-	//blank_window->setBackground(IRenderer::Color::WHITE);
+	//auto slider = std::make_unique<UIFW::Slider>(Vec2F(500.0F, 500.0F));
 
-	//auto button = std::make_unique<StandardButton>();
-	//button->setBox(BoxF { 5, 5, 50, 50 });
-	//button->connectOnPress([](){ ApplicationCore::log(ApplicationCore::LogLevel::OK, "Button pressed!"); });
-	//button->connectOnHover([](){ ApplicationCore::log(ApplicationCore::LogLevel::OK, "Button hovered!"); });
+	//const auto on_tuning = [](float value) -> void
+	//{
+	//	IStatusBar *status_bar = nullptr;
+	//	auto error = ApplicationCore::instance().queryInterface(IID_STATUS_BAR, reinterpret_cast<void **>(&status_bar));
+	//	assert(error == ApplicationCore::Error::SUCCESS);
 
-	//auto textured_button = std::make_unique<CloseButton>();
-	//textured_button->setBox(BoxF { 60, 60, 200, 100 });
-	//textured_button->connectOnPress([](){ ApplicationCore::instance().stop(); });
-
-	//blank_window->addChild(std::move(button));
-	//blank_window->addChild(std::move(textured_button));
+	//	status_bar->print(IStatusBar::Status::INFO, std::format("value = {:.2f}", value));
+	//};
+	//slider->connectOnTuning(on_tuning);
 
 	//IDesktop *desktop = nullptr;
-	//ApplicationCore::Error error = ApplicationCore::instance().queryInterface(IID_DESKTOP, reinterpret_cast<void **>(&desktop));
-
+	//auto error = ApplicationCore::instance().queryInterface(IID_DESKTOP, reinterpret_cast<void **>(&desktop));
 	//if(error != ApplicationCore::Error::SUCCESS)
 	//{
-	//	ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "desktop requesting failed with error: %s", ApplicationCore::strError(error));
+	//	ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to request for Desktop");
 	//	return false;
 	//}
 
-	//desktop->add(std::move(blank_window));
-
-	//return true;
+	//desktop->add(std::move(slider));
+	//desktop->add(std::make_unique<UIFW::CloseableWindow>(BoxF(100.0F, 100.0F, 500.0F, 500.0F)));
 
 	return true;
 }

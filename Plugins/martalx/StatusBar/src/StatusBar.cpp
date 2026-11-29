@@ -49,7 +49,7 @@ void StatusBar::print(Status status, const std::string &str)
 	auto *status_bar = static_cast<UIFW::StatusBar *>(ApplicationCore::instance().findObject(status_bar_id_));
 	assert(status_bar);
 
-	status_bar->print(status, UIFW::Caption(str));
+	status_bar->print(status, UIFW::Text(str));
 }
 
 void StatusBar::clear()

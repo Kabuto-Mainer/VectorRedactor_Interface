@@ -27,8 +27,12 @@ class Palette final : public IPalette
 		void setColor(const IRenderer::Color &color) override;
 };
 
-class Palette::Node final : public UIFW::BlankWindow
+class Palette::Node final : public UIFW::FramedWindow
 {
+	private:
+		static void presetColorButtonAction(const IRenderer::Color &preset_color);
+		static void customColorButtonAction();
+
 	public:
 		Node();
 };

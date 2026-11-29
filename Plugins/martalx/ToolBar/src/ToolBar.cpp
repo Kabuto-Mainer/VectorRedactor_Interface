@@ -62,7 +62,7 @@ void ToolBar::removeTool([[maybe_unused]] IToolManager::ATool::ID tool_id)
 /* ToolBar::Node */
 
 ToolBar::Node::Node()
-	: BlankWindow(BoxF(0, 0, 50, 50), IRenderer::Color::GRAY)
+	: BlankWindow(BoxF(0, 0, 50, 50), IRenderer::Color::LIGHT_GRAY)
 {
 
 	auto switcher = std::make_unique<UIFW::VerticalSwitcher>(BoxF(box().size()));
