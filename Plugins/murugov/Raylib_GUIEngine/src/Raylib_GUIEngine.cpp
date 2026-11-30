@@ -350,8 +350,6 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     auto& core = ApplicationCore::instance();
-    return core.registerInterface(IID_RENDERER, static_cast<IRenderer*>(&engine)) ==
-               ApplicationCore::Error::SUCCESS &&
-           core.registerInterface(IID_INPUT_PUMP, static_cast<IInputPump*>(&engine)) ==
-               ApplicationCore::Error::SUCCESS;
+    return core.registerInterface(IID_RENDERER, static_cast<IRenderer*>(&engine)) == ApplicationCore::Error::SUCCESS &&
+           core.registerInterface(IID_INPUT_PUMP, static_cast<IInputPump*>(&engine)) == ApplicationCore::Error::SUCCESS;
 }

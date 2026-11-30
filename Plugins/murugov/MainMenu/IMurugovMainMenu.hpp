@@ -8,7 +8,7 @@
 
 namespace Murugov
 {
-    
+
 constexpr static const IID IID_MAIN_MENU = 7;
 
 class IMainMenu

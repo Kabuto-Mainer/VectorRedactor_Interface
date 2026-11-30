@@ -8,8 +8,7 @@ ColorButton::ColorButton(const Vec2F& pos, const Vec2F& size, ACommand& command,
 {
 }
 
-ColorButton::ColorButton(const BoxF& box, ACommand& command, IRenderer::Color color) :
-    Button(box, command, color)
+ColorButton::ColorButton(const BoxF& box, ACommand& command, IRenderer::Color color) : Button(box, command, color)
 {
 }
 

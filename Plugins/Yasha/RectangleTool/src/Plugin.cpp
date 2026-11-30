@@ -1,22 +1,22 @@
-#include "RectangleTool.hpp"
-#include "RectangleShape.hpp"
-#include "IStorage.hpp"
-
 #include "Core/ApplicationCore.hpp"
+#include "IStorage.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
 #include "QueryInterface.hpp"
+#include "RectangleShape.hpp"
+#include "RectangleTool.hpp"
 #include "ToolBarIID.hpp"
 
 #include <cmath>
-#include <memory>
 #include <json/json.h>
+#include <memory>
 
 namespace
 {
+
 bool readNumber(const Json::Value& item, const char* key, float& value)
 {
     if (!item.isMember(key) || !item[key].isNumeric())
@@ -29,11 +29,15 @@ bool readNumber(const Json::Value& item, const char* key, float& value)
 
 std::unique_ptr<IDocument::TShape> loadShape(const Json::Value& item)
 {
-    float x{}, y{}, scale_x{}, scale_y{}, rotation{};
+    float       x{}, y{}, scale_x{}, scale_y{}, rotation{};
     const auto& color_value = item["color"];
-    if (!readNumber(item, "x", x) || !readNumber(item, "y", y) ||
-        !readNumber(item, "scale_x", scale_x) || !readNumber(item, "scale_y", scale_y) ||
-        !readNumber(item, "rotation", rotation) || !color_value.isArray() || color_value.size() != 4)
+    if (!readNumber(item, "x", x) ||
+        !readNumber(item, "y", y) ||
+        !readNumber(item, "scale_x", scale_x) ||
+        !readNumber(item, "scale_y", scale_y) ||
+        !readNumber(item, "rotation", rotation) ||
+        !color_value.isArray() ||
+        color_value.size() != 4)
     {
         return nullptr;
     }
@@ -63,13 +67,13 @@ bool saveShape(const IDocument::TShape& source, Json::Value& item)
         return false;
     }
     const auto& shape = static_cast<const Yasha::Tools::RectangleShape&>(source);
-    const auto color = shape.color();
-    item["x"] = shape.translation().x();
-    item["y"] = shape.translation().y();
-    item["scale_x"] = shape.scaling().x();
-    item["scale_y"] = shape.scaling().y();
-    item["rotation"] = shape.rotation();
-    item["color"] = Json::arrayValue;
+    const auto  color = shape.color();
+    item["x"]         = shape.translation().x();
+    item["y"]         = shape.translation().y();
+    item["scale_x"]   = shape.scaling().x();
+    item["scale_y"]   = shape.scaling().y();
+    item["rotation"]  = shape.rotation();
+    item["color"]     = Json::arrayValue;
     item["color"].append(color.r);
     item["color"].append(color.g);
     item["color"].append(color.b);
@@ -88,7 +92,10 @@ public:
         }
     }
 
-    void setManager(IToolManager* manager) { manager_ = manager; }
+    void setManager(IToolManager* manager)
+    {
+        manager_ = manager;
+    }
 
 private:
     IToolManager* manager_ = nullptr;
@@ -104,11 +111,11 @@ ToolRegistration& registration()
 
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
-    auto* document  = queryInterface<IDocument>(IID_IDOCUMENT);
-    auto* manager   = queryInterface<IToolManager>(IID_TOOL_MANAGER);
-    auto* toolbar   = queryInterface<IToolBar>(IID_TOOL_BAR);
-    auto* renderer  = queryInterface<IRenderer>(IID_RENDERER);
-    auto* registry  = queryInterface<Yasha::IShapeSerializerRegistry>(Yasha::IID_SHAPE_SERIALIZER_REGISTRY);
+    auto* document = queryInterface<IDocument>(IID_IDOCUMENT);
+    auto* manager  = queryInterface<IToolManager>(IID_TOOL_MANAGER);
+    auto* toolbar  = queryInterface<IToolBar>(IID_TOOL_BAR);
+    auto* renderer = queryInterface<IRenderer>(IID_RENDERER);
+    auto* registry = queryInterface<Yasha::IShapeSerializerRegistry>(Yasha::IID_SHAPE_SERIALIZER_REGISTRY);
 
     if (document == nullptr || manager == nullptr || toolbar == nullptr || renderer == nullptr || registry == nullptr)
     {

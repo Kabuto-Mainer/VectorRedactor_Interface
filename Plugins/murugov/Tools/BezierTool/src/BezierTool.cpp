@@ -22,7 +22,9 @@ namespace
 class BezierOverlayWidget final : public TWidget
 {
 public:
-    explicit BezierOverlayWidget(Tools::BezierTool& tool) : tool_(tool) {}
+    explicit BezierOverlayWidget(Tools::BezierTool& tool) : tool_(tool)
+    {
+    }
 
     bool processEvent(const IInputPump::Event& /*event*/) override
     {
@@ -56,7 +58,8 @@ private:
         IToolManager* tool_manager = nullptr;
         IToolBar*     tool_bar     = nullptr;
 
-        if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) != ApplicationCore::Error::SUCCESS ||
+        if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) !=
+                ApplicationCore::Error::SUCCESS ||
             document == nullptr)
         {
             ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "BezierTool requires Document");
@@ -167,7 +170,10 @@ public:
         return inst;
     }
 
-    bool isValid() const { return initialized_; }
+    bool isValid() const
+    {
+        return initialized_;
+    }
 };
 
 } // namespace Murugov

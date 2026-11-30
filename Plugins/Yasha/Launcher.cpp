@@ -1,20 +1,21 @@
+#include "Core/ApplicationCore.hpp"
 #include "Desktop.hpp"
 #include "Document.hpp"
 #include "IStorage.hpp"
-#include "Core/ApplicationCore.hpp"
 
 #include <filesystem>
-#include <fstream> 
+#include <fstream>
 #include <string>
 #include <system_error>
 
 static constexpr const char* PLUGINS_LIST_FILENAME = "plugins_list.txt";
 
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[])
+{
     const std::string file_path = argc > 1 ? std::filesystem::absolute(argv[1]).string() : "drawing.json";
     // Плагины и их ресурсы задаются относительно каталога приложения.
     std::error_code path_error;
-    const auto executable = std::filesystem::canonical("/proc/self/exe", path_error);
+    const auto      executable = std::filesystem::canonical("/proc/self/exe", path_error);
     if (path_error)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Cannot find executable: %s",
@@ -50,7 +51,7 @@ int main(int argc, char* argv[]) {
                              ApplicationCore::strError(error));
         return EXIT_FAILURE;
     }
-    std::string            plugin_file;
+    std::string plugin_file;
 
     // TODO: подумать можно ли вынести в отдельный метод
 
@@ -70,7 +71,7 @@ int main(int argc, char* argv[]) {
     if (std::filesystem::exists(file_path))
     {
         Yasha::IDocumentStorage* storage = nullptr;
-        auto& core = ApplicationCore::instance();
+        auto&                    core    = ApplicationCore::instance();
         if (core.queryInterface(Yasha::IID_DOCUMENT_STORAGE, reinterpret_cast<void**>(&storage)) !=
                 ApplicationCore::Error::SUCCESS ||
             storage == nullptr)
@@ -93,5 +94,4 @@ int main(int argc, char* argv[]) {
 
     ApplicationCore::log(ApplicationCore::LogLevel::OK, "application successfully exited");
     return EXIT_SUCCESS;
-    
 }

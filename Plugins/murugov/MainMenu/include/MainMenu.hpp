@@ -35,9 +35,9 @@ public:
         std::vector<MenuItem> items;
     };
 
-    static constexpr float ITEM_HEIGHT     = 28.0F;
-    static constexpr float DROPDOWN_WIDTH  = 180.0F;
-    static constexpr float CATEGORY_PAD_X  = 14.0F;
+    static constexpr float ITEM_HEIGHT    = 28.0F;
+    static constexpr float DROPDOWN_WIDTH = 180.0F;
+    static constexpr float CATEGORY_PAD_X = 14.0F;
 
     TMainMenuWidget(float window_width, float bar_height, IRenderer& renderer, IRenderer::FontID font_id);
 
@@ -47,10 +47,10 @@ public:
     void render() override;
 
 private:
-    void  recalculateLayout();
-    BoxF  categoryBox(std::size_t cat_idx) const;
-    BoxF  dropdownBox(std::size_t cat_idx) const;
-    BoxF  dropdownItemBox(std::size_t cat_idx, std::size_t item_idx) const;
+    void recalculateLayout();
+    BoxF categoryBox(std::size_t cat_idx) const;
+    BoxF dropdownBox(std::size_t cat_idx) const;
+    BoxF dropdownItemBox(std::size_t cat_idx, std::size_t item_idx) const;
 
     IRenderer&                renderer_;
     IRenderer::FontID         font_id_    = 0;
@@ -89,7 +89,10 @@ public:
 
     static MainMenu& instance();
 
-    bool isValid() const { return initialized_; }
+    bool isValid() const
+    {
+        return initialized_;
+    }
 
     /* from IMainMenu */
 

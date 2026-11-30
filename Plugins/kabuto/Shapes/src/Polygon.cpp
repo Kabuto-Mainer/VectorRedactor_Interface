@@ -1,8 +1,9 @@
+#include "export/Polygon.hpp"
+
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/Package.hpp"
 #include "Plugins/kabuto/ShapeFactory/export/IShapeFactory.hpp"
 #include "export/EllipseShape.hpp"
-#include "export/Polygon.hpp"
 #include "export/RectangleShape.hpp"
 
 #include <memory>
@@ -26,10 +27,8 @@ T* queryInterface(IID iid)
 template<typename Shape>
 void registerShape(Kabuto::IShapeFactory& factory, IDocument::TShape::TypeID type_id)
 {
-    factory.registry(
-        type_id, &Shape::loadFrom,
-        [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); }
-    );
+    factory.registry(type_id, &Shape::loadFrom,
+                     [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); });
 }
 
 } // namespace

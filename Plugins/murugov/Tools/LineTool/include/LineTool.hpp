@@ -1,11 +1,11 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
@@ -28,8 +28,14 @@ class LineColorComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 4;
 
-    IRenderer::Color color() const { return color_; }
-    void             setColor(const IRenderer::Color& color) { color_ = color; }
+    IRenderer::Color color() const
+    {
+        return color_;
+    }
+    void setColor(const IRenderer::Color& color)
+    {
+        color_ = color;
+    }
 
 protected:
     IRenderer::Color color_ = IRenderer::Color::WHITE;
@@ -51,7 +57,10 @@ public:
 
     bool   hitTest(Vec2F const& pos) const override;
     BoxF   axesAlignedBoundingBox() const override;
-    TypeID tid() const override { return LINE_SHAPE_ID; }
+    TypeID tid() const override
+    {
+        return LINE_SHAPE_ID;
+    }
 
     Error queryComponent(IDocument::AShapeComponent::ID coid, IDocument::AShapeComponent** component) override;
     Error queryComponent(IDocument::AShapeComponent::ID     coid,
@@ -75,7 +84,10 @@ public:
     LineTool& operator=(const LineTool&) = delete;
     LineTool& operator=(LineTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
 
@@ -158,8 +170,7 @@ inline BoxF LineShape::axesAlignedBoundingBox() const
     const Vec2F g1 = transform().transformPoint(local_p1_);
     const Vec2F g2 = transform().transformPoint(local_p2_);
 
-    return BoxF{std::min(g1.x(), g2.x()), std::min(g1.y(), g2.y()),
-                std::max(g1.x(), g2.x()), std::max(g1.y(), g2.y())};
+    return BoxF{std::min(g1.x(), g2.x()), std::min(g1.y(), g2.y()), std::max(g1.x(), g2.x()), std::max(g1.y(), g2.y())};
 }
 
 inline IDocument::TShape::Error LineShape::queryComponent(IDocument::AShapeComponent::ID coid,
@@ -238,7 +249,8 @@ inline bool LineTool::processEvent(const IInputPump::Event& event)
     if (const auto* key = std::get_if<IInputPump::EventKeyboard>(&event))
     {
         if (key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
-            key->key() == IInputPump::EventKeyboard::Key::ESC && is_drawing_)
+            key->key() == IInputPump::EventKeyboard::Key::ESC &&
+            is_drawing_)
         {
             is_drawing_ = false;
             return true;

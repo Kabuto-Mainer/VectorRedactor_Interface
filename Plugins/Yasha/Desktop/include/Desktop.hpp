@@ -11,7 +11,9 @@
 class Desktop final : public TWidget
 {
 public:
-    explicit Desktop(std::string file_path) : file_path_(std::move(file_path)) {}
+    explicit Desktop(std::string file_path) : file_path_(std::move(file_path))
+    {
+    }
 
     IDesktop::Error add(std::unique_ptr<TObject> object);
     IDesktop::Error remove(TObject::ID object_id);
@@ -26,10 +28,18 @@ private:
 class CDesktop final : public IDesktop
 {
 public:
-    explicit CDesktop(Desktop& desktop) : desktop_(desktop) {}
+    explicit CDesktop(Desktop& desktop) : desktop_(desktop)
+    {
+    }
 
-    Error add(std::unique_ptr<TObject> object) override { return desktop_.add(std::move(object)); }
-    Error remove(TObject::ID object_id) override { return desktop_.remove(object_id); }
+    Error add(std::unique_ptr<TObject> object) override
+    {
+        return desktop_.add(std::move(object));
+    }
+    Error remove(TObject::ID object_id) override
+    {
+        return desktop_.remove(object_id);
+    }
 
 private:
     Desktop& desktop_;

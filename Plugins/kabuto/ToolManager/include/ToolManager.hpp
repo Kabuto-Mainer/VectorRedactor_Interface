@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Interfaces/IToolManager.hpp"
-#include "export/IToolManagerPro.hpp"
 #include "Interfaces/Package.hpp"
 #include "Utils/Signal.hpp"
+#include "export/IToolManagerPro.hpp"
 
 #include <cstdint>
 #include <functional>

@@ -108,7 +108,7 @@ inline bool RectangleShape::processEvent(IInputPump::Event const& /*event*/)
 
 inline void RectangleShape::render()
 {
-    IRenderer* renderer{};
+    IRenderer*                   renderer{};
     const ApplicationCore::Error error =
         ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
 
