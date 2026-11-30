@@ -84,19 +84,29 @@ class TextWindow : public BlankWindow
 		Text text_;
 };
 
-class CloseableWindow : public FramedWindow
+class StandardWindow : public FramedWindow
 {
 	public:
-		explicit CloseableWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
+		explicit StandardWindow(const BoxF &box, const std::string &caption = "", const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
 
 		void connectAtClosing(std::function<void()> callback);
 
 		bool processEvent(const IInputPump::Event &event) override;
+		void render() override;
 
 	private:
 		Signal<> at_closing_;
+		Text caption_;
 
 		void close() const;
+};
+
+class ColorPreviewWindow : public FramedWindow
+{
+	public:
+		explicit ColorPreviewWindow(const BoxF &box);
+
+		void render() override;
 };
 
 class StatusBar : public FramedWindow
@@ -276,7 +286,7 @@ class CaptionedSlider : public Slider
 		void render() override;
 
 	protected:
-		inline static const auto CAPTION_SIZE = Vec2F(WIDGET_SIZE.x(), 20.0F);
+		inline static const auto CAPTION_SIZE = Vec2F(WIDGET_SIZE.x(), 12.0F);
 
 	private:
 		ID text_window_id_;

@@ -84,23 +84,34 @@ void Palette::Node::customColorButtonAction()
 		return palette->color();
 	};
 
-	const auto get_color_caption = [](float color_value) -> UIFW::Text
+	const auto get_color_caption = [](const std::string &name, float color_value) -> UIFW::Text
 	{
-		return UIFW::Text(std::format("{}", static_cast<uint8_t>(color_value)));
+		return UIFW::Text(std::format("{} : {}", name, static_cast<uint8_t>(color_value)));
 	};
 
-	auto window = std::make_unique<UIFW::CloseableWindow>(BoxF(300.0F, 300.0F, 700.0F, 700.0F));
+	auto window = std::make_unique<UIFW::StandardWindow>(BoxF(700.0F, 300.0F, 1050.0F, 800.0F), "Select color");
+	auto color_preview = std::make_unique<UIFW::ColorPreviewWindow>(BoxF(75.0F, 300.0F, 275.0F, 400.0F));
+	auto color_preview_caption = std::make_unique<UIFW::TextWindow>(BoxF(85.0F, 400.0F, 275.0F, 450.0F));
+	color_preview_caption->setText(UIFW::Text("Color preview"));
 
 	const auto current_color = get_color();
 
-	auto red_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().r); },
-			Vec2F(0.0F, 0.0F), current_color.r / 255.0F);
-	auto green_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().g); },
-			Vec2F(50.0F, 0.0F), current_color.g / 255.0F);
-	auto blue_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().b); },
-			Vec2F(100.0F, 0.0F), current_color.b / 255.0F);
-	auto alpha_slider = std::make_unique<UIFW::CaptionedSlider>([get_color, get_color_caption](){ return get_color_caption(get_color().a); },
-			Vec2F(150.0F, 0.0F), current_color.a / 255.0F);
+	auto red_slider = std::make_unique<UIFW::CaptionedSlider>(
+			[get_color, get_color_caption](){ return get_color_caption("r", get_color().r); },
+			Vec2F(50.0F, 50.0F),
+			current_color.r / 255.0F);
+	auto green_slider = std::make_unique<UIFW::CaptionedSlider>(
+			[get_color, get_color_caption](){ return get_color_caption("g", get_color().g); },
+			Vec2F(110.0F, 50.0F),
+			current_color.g / 255.0F);
+	auto blue_slider = std::make_unique<UIFW::CaptionedSlider>(
+			[get_color, get_color_caption](){ return get_color_caption("b", get_color().b); },
+			Vec2F(170.0F, 50.0F),
+			current_color.b / 255.0F);
+	auto alpha_slider = std::make_unique<UIFW::CaptionedSlider>(
+			[get_color, get_color_caption](){ return get_color_caption("a", get_color().a); },
+			Vec2F(230.0F, 50.0F),
+			current_color.a / 255.0F);
 
 	red_slider->connectOnTuning([set_color, get_color](float value)
 			{ auto color = get_color(); color.r = 255*value; set_color(color); });
@@ -116,6 +127,8 @@ void Palette::Node::customColorButtonAction()
 
 	const auto caption_size = Vec2F(red_slider->box().size().x(), 5.0F);
 
+	window->addChild(std::move(color_preview));
+	window->addChild(std::move(color_preview_caption));
 	window->addChild(std::move(red_slider));
 	window->addChild(std::move(green_slider));
 	window->addChild(std::move(blue_slider));

@@ -19,4 +19,5 @@
 |Префикс|Разработчик|
 |---|---|
 |0x'FFF'|Общий на мейнтейнеров|
+|0x'AAA'|[MartAlx-RT](https://github.com/MartAlx-RT)|
 |0x'A1D'|[Kabuto-Mainer](https://github.com/Kabuto-Mainer)|

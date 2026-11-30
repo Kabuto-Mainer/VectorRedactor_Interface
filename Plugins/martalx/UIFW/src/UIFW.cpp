@@ -3,6 +3,7 @@
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
+#include "Palette/IPalette.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
@@ -102,7 +103,7 @@ void Text::clear()
 
 void Text::render(const BoxF &box) const
 {
-	const auto font_size_pt = static_cast<int>(0.90F * std::min(1.6F * box.size().x()/str_.length(), box.size().y()));
+	const auto font_size_pt = static_cast<int>(0.90F * std::min(1.7F * box.size().x()/str_.length(), box.size().y()));
 
 	IRenderer *renderer = nullptr;
 	auto error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
@@ -182,14 +183,14 @@ void TextWindow::render()
 
 /* CloseableWindow */
 
-void CloseableWindow::close() const
+void StandardWindow::close() const
 {
 	at_closing_();
 	ApplicationCore::instance().removeObject(this->id());
 }
 
-CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &background/* = IRenderer::Color::GRAY */)
-	: FramedWindow(box, background)
+StandardWindow::StandardWindow(const BoxF &box, const std::string &caption/* = "" */, const IRenderer::Color &background/* = IRenderer::Color::LIGHT_GRAY */)
+	: FramedWindow(box, background), caption_(caption)
 {
 	const auto close_button_size = Vec2F(20.0F, 20.0F);
 	const auto close_button_box = BoxF(Vec2F(box.size().x() - close_button_size.x(), 0), Vec2F(box.size().x(), close_button_size.y()));
@@ -199,7 +200,7 @@ CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &backgr
 	addChild(std::move(close_button));
 }
 
-bool CloseableWindow::processEvent(const IInputPump::Event &event)
+bool StandardWindow::processEvent(const IInputPump::Event &event)
 {
 	if(processEventChildren(event))
 	{
@@ -222,9 +223,36 @@ bool CloseableWindow::processEvent(const IInputPump::Event &event)
 	return false;
 }
 
-void CloseableWindow::connectAtClosing(std::function<void ()> callback)
+void StandardWindow::render()
+{
+	FramedWindow::render();
+
+	const auto caption_size_y = 20.0F;
+	const auto caption_box = BoxF(mapLocalToGlobal(Vec2F(0.25F*box().size().x(), 0)), mapLocalToGlobal(Vec2F(0.75F*box().size().x(), caption_size_y)));
+
+	caption_.render(caption_box);
+}
+
+void StandardWindow::connectAtClosing(std::function<void ()> callback)
 {
 	at_closing_.subscribe(callback);
+}
+
+/* ColorPreviewWindow */
+
+ColorPreviewWindow::ColorPreviewWindow(const BoxF &box)
+	: FramedWindow(box)
+{ }
+
+void ColorPreviewWindow::render()
+{
+	// ISSUE: non constant render
+	IPalette *palette = nullptr;
+	auto error = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void **>(&palette));
+	assert(error == ApplicationCore::Error::SUCCESS);
+
+	setBackground(palette->color());
+	FramedWindow::render();
 }
 
 /* StatusBar */
