@@ -8,15 +8,15 @@
 namespace Common
 {
 
-constexpr static const IID IID_IIMPORT = 0xFF'FC'FE'30'66'03'53'99;
+constexpr static const IID IID_IMPORT = 0xFF'FC'FE'30'66'03'53'99;
 
 class IImport
 {
 public:
-    using Import = std::function<std::optional<std::unique_ptr<IDocument::TShape>>(std::istream&)>;
+    using Importer = std::function<std::optional<std::unique_ptr<IDocument::TShape>>(std::istream&)>;
 
-    virtual bool registry(Import import, const std::string& format)      = 0;
-    virtual void import(const std::string& path)                         = 0;
+    virtual bool add(Importer importer, const std::string& format)      = 0;
+    virtual void importFrom(const std::string& path)                         = 0;
     virtual void import(std::ostream& stream, const std::string& format) = 0;
 }; // class IImport
 
