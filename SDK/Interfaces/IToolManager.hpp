@@ -44,6 +44,8 @@ public:
 
     virtual ID   id() const                                   = 0;
     virtual bool processEvent(const IInputPump::Event& event) = 0;
+    virtual void enable()                                       = 0;
+    virtual void disable()                                   = 0;
     /**
      * Если инструменту понадобится отрисовыватся - он
      * должен будет добавляться в дерево
