@@ -102,7 +102,7 @@ void Text::clear()
 
 void Text::render(const BoxF &box) const
 {
-	const auto font_size_pt = static_cast<int>(0.5F * std::min(box.size().x()/str_.length(), box.size().y()));
+	const auto font_size_pt = static_cast<int>(0.90F * std::min(1.6F * box.size().x()/str_.length(), box.size().y()));
 
 	IRenderer *renderer = nullptr;
 	auto error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
@@ -182,6 +182,12 @@ void TextWindow::render()
 
 /* CloseableWindow */
 
+void CloseableWindow::close() const
+{
+	at_closing_();
+	ApplicationCore::instance().removeObject(this->id());
+}
+
 CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &background/* = IRenderer::Color::GRAY */)
 	: FramedWindow(box, background)
 {
@@ -189,15 +195,31 @@ CloseableWindow::CloseableWindow(const BoxF &box, const IRenderer::Color &backgr
 	const auto close_button_box = BoxF(Vec2F(box.size().x() - close_button_size.x(), 0), Vec2F(box.size().x(), close_button_size.y()));
 
 	auto close_button = std::make_unique<StandardButton>(close_button_box, Icon("./images/close.png"));
-
-	const auto on_press = [this]() -> void
-	{
-		at_closing_();
-		ApplicationCore::instance().removeObject(this->id());
-	};
-	close_button->connectOnPress(on_press);
-
+	close_button->connectOnPress([this](){ close(); });
 	addChild(std::move(close_button));
+}
+
+bool CloseableWindow::processEvent(const IInputPump::Event &event)
+{
+	if(processEventChildren(event))
+	{
+		return true;
+	}
+
+	if(!std::holds_alternative<IInputPump::EventKeyboard>(event))
+	{
+		return false;
+	}
+
+	const auto &event_keyboard = std::get<IInputPump::EventKeyboard>(event);
+
+	if(event_keyboard.type() == IInputPump::EventKeyboard::Type::KEY_DOWN && event_keyboard.key() == IInputPump::EventKeyboard::Key::ESC)
+	{
+		close();
+		return true;
+	}
+
+	return false;
 }
 
 void CloseableWindow::connectAtClosing(std::function<void ()> callback)
@@ -626,12 +648,12 @@ Slider::Slider(const Vec2F &left_top, float value/* = 0.0F */)
 		if(cursor_local_y < min_button_pos_y)
 		{
 			new_button_pos.setY(min_button_pos_y);
-			value_ = 0.0F;
+			value_ = 1.0F;
 		}
 		else if(cursor_local_y > max_button_pos_y)
 		{
 			new_button_pos.setY(max_button_pos_y);
-			value_ = 1.0F;
+			value_ = 0.0F;
 		}
 		else
 		{

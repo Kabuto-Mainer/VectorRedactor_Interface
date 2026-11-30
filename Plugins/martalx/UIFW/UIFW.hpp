@@ -87,12 +87,16 @@ class TextWindow : public BlankWindow
 class CloseableWindow : public FramedWindow
 {
 	public:
-		explicit CloseableWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::GRAY);
+		explicit CloseableWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
 
 		void connectAtClosing(std::function<void()> callback);
 
+		bool processEvent(const IInputPump::Event &event) override;
+
 	private:
 		Signal<> at_closing_;
+
+		void close() const;
 };
 
 class StatusBar : public FramedWindow
