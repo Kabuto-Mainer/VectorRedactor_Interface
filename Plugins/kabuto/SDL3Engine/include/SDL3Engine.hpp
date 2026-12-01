@@ -1,12 +1,12 @@
 #pragma once
 
-#include "export/IRendererClip.hpp"
-#include "export/VertexRenderer.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
+#include "export/IRendererClip.hpp"
+#include "export/VertexRenderer.hpp"
 
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
@@ -38,8 +38,8 @@ private:
 
     struct TextCacheKey
     {
-        FontID             font            = 0;
-        int                font_size       = 0;
+        FontID             font      = 0;
+        int                font_size = 0;
         std::string        text;
         Color              color;
         TextHAlign         h_align         = TextHAlign::LEFT;
@@ -51,10 +51,18 @@ private:
 
         bool operator==(const TextCacheKey& other) const
         {
-            return font == other.font && font_size == other.font_size && text == other.text &&
-                   color.r == other.color.r && color.g == other.color.g && color.b == other.color.b &&
-                   color.a == other.color.a && h_align == other.h_align && overflow_action == other.overflow_action &&
-                   line_spacing == other.line_spacing && wrap == other.wrap && max_width == other.max_width &&
+            return font == other.font &&
+                   font_size == other.font_size &&
+                   text == other.text &&
+                   color.r == other.color.r &&
+                   color.g == other.color.g &&
+                   color.b == other.color.b &&
+                   color.a == other.color.a &&
+                   h_align == other.h_align &&
+                   overflow_action == other.overflow_action &&
+                   line_spacing == other.line_spacing &&
+                   wrap == other.wrap &&
+                   max_width == other.max_width &&
                    max_height == other.max_height;
         }
     };
@@ -95,11 +103,11 @@ private:
     SDL3Engine();
     ~SDL3Engine() override;
 
-    void      openWindow(const Vec2F& size, int logical_width, int logical_height);
-    void      closeWindow();
-    void      setRenderColor(const Color& color);
-    void      drawPolygon(const std::vector<Vec2F>& points, const Color& color, bool filled);
-    TTF_Font* fontInstance(FontID font_id, int size);
+    void        openWindow(const Vec2F& size, int logical_width, int logical_height);
+    void        closeWindow();
+    void        setRenderColor(const Color& color);
+    void        drawPolygon(const std::vector<Vec2F>& points, const Color& color, bool filled);
+    TTF_Font*   fontInstance(FontID font_id, int size);
     CachedText* findCachedText(const TextCacheKey& key);
     void        storeCachedText(const TextCacheKey& key, SDL_Texture* texture, int width, int height);
 

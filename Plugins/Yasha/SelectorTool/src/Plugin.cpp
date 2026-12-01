@@ -31,11 +31,14 @@ public:
         manager_ = manager;
     }
 
-    Yasha::Tools::SelectionState& state() { return state_; }
+    Yasha::Tools::SelectionState& state()
+    {
+        return state_;
+    }
 
 private:
     Yasha::Tools::SelectionState state_;
-    IToolManager* manager_ = nullptr;
+    IToolManager*                manager_ = nullptr;
 };
 
 ToolRegistration& registration()

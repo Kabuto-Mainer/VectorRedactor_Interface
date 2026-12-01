@@ -18,14 +18,20 @@ namespace Murugov
 class TStatusBarWidget final : public TWidget
 {
 public:
-    TStatusBarWidget(float window_width, float window_height, float bar_height,
-                     IRenderer& renderer, IRenderer::FontID font_id);
+    TStatusBarWidget(float window_width, float window_height, float bar_height, IRenderer& renderer,
+                     IRenderer::FontID font_id);
 
     bool processEvent(const IInputPump::Event& event) override;
     void render() override;
 
-    void setStatusText(const std::string& text) { status_text_ = text; }
-    void setActiveToolName(const std::string& tool_name) { tool_name_ = tool_name; }
+    void setStatusText(const std::string& text)
+    {
+        status_text_ = text;
+    }
+    void setActiveToolName(const std::string& tool_name)
+    {
+        tool_name_ = tool_name;
+    }
 
 private:
     IRenderer&        renderer_;
@@ -62,7 +68,10 @@ public:
 
     static StatusBar& instance();
 
-    bool isValid() const { return initialized_; }
+    bool isValid() const
+    {
+        return initialized_;
+    }
 
     /* from IStatusBar */
 

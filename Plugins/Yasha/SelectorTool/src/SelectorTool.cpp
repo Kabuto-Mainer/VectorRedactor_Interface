@@ -90,7 +90,7 @@ bool SelectorTool::press(const Vec2F& global_pos)
         }
     }
 
-    dragged_id_               = document_.hitTest(global_pos);
+    dragged_id_              = document_.hitTest(global_pos);
     state_.selected_shape_id = dragged_id_;
     if (dragged_id_)
     {

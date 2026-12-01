@@ -9,33 +9,32 @@ namespace MartAlx
 
 class Palette final : public IPalette
 {
-	private:
-		Palette();
-		class Node;
+private:
+    Palette();
+    class Node;
 
-		IRenderer::Color color_;
+    IRenderer::Color color_;
 
-	public:
-		Palette(const Palette &) = delete;
-		Palette(Palette &&) = delete;
-		Palette &operator=(const Palette &) = delete;
-		Palette &operator=(Palette &&) = delete;
+public:
+    Palette(const Palette&)            = delete;
+    Palette(Palette&&)                 = delete;
+    Palette& operator=(const Palette&) = delete;
+    Palette& operator=(Palette&&)      = delete;
 
-		static Palette &instance();
+    static Palette& instance();
 
-		IRenderer::Color color() const override;
-		void setColor(const IRenderer::Color &color) override;
+    IRenderer::Color color() const override;
+    void             setColor(const IRenderer::Color& color) override;
 };
 
 class Palette::Node final : public UIFW::FramedWindow
 {
-	private:
-		static void presetColorButtonAction(const IRenderer::Color &preset_color);
-		static void customColorButtonAction();
+private:
+    static void presetColorButtonAction(const IRenderer::Color& preset_color);
+    static void customColorButtonAction();
 
-	public:
-		Node();
+public:
+    Node();
 };
 
-}
-
+} // namespace MartAlx

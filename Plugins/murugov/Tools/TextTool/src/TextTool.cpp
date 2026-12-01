@@ -22,7 +22,9 @@ namespace
 class TextOverlayWidget final : public TWidget
 {
 public:
-    explicit TextOverlayWidget(Tools::TextTool& tool) : tool_(tool) {}
+    explicit TextOverlayWidget(Tools::TextTool& tool) : tool_(tool)
+    {
+    }
 
     bool processEvent(const IInputPump::Event& event) override
     {
@@ -31,7 +33,7 @@ public:
             if (mouse->type() == IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING)
             {
                 const Vec2F pos = mouse->cursorPos();
-                if (pos.x() < 90.0F)                    // FIXME: to avoid a conflict with clicking on the toolbar
+                if (pos.x() < 90.0F) // FIXME: to avoid a conflict with clicking on the toolbar
                 {
                     tool_.finishEditing();
                 }
@@ -67,7 +69,8 @@ private:
         IToolManager* tool_manager = nullptr;
         IToolBar*     tool_bar     = nullptr;
 
-        if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) != ApplicationCore::Error::SUCCESS ||
+        if (core.queryInterface(IID_IDOCUMENT, reinterpret_cast<void**>(&document)) !=
+                ApplicationCore::Error::SUCCESS ||
             document == nullptr)
         {
             ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "TextTool requires Document");
@@ -111,7 +114,7 @@ private:
         }
 
         auto font = renderer->loadFont("/System/Library/Fonts/Supplemental/Arial.ttf");
-    
+
         if (!font.has_value())
         {
             ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "TextTool failed to load font");
@@ -186,7 +189,10 @@ public:
         return inst;
     }
 
-    bool isValid() const { return initialized_; }
+    bool isValid() const
+    {
+        return initialized_;
+    }
 };
 
 } // namespace Murugov

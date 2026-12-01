@@ -10,13 +10,12 @@ inline constexpr ATool::ID ID_ELLIPSE = 1;
 
 class Ellipse final : public ATool
 {
-	private:
-		inline static const Vec2F INITIAL_SIZE = { 100.0F, 100.0F };
+private:
+    inline static const Vec2F INITIAL_SIZE = {100.0F, 100.0F};
 
-	public:
-		ID id() const override;
-		bool processEvent(const IInputPump::Event& event) override;
+public:
+    ID   id() const override;
+    bool processEvent(const IInputPump::Event& event) override;
 };
 
-}
-
+} // namespace MartAlx::Tools

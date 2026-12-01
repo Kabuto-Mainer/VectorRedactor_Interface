@@ -6,4 +6,4 @@ namespace MartAlx::Tools
 
 using ATool = IToolManager::ATool;
 
-}
+} // namespace MartAlx::Tools

@@ -9,10 +9,9 @@ inline constexpr ATool::ID ID_BROWSE = 100;
 
 class Browse final : public ATool
 {
-	public:
-		ID id() const override;
-		bool processEvent(const IInputPump::Event &event) override;
+public:
+    ID   id() const override;
+    bool processEvent(const IInputPump::Event& event) override;
 };
 
-}
-
+} // namespace MartAlx::Tools

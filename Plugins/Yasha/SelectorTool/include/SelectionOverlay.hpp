@@ -17,8 +17,7 @@ struct SelectionState
 class SelectionOverlay final : public TWidget
 {
 public:
-    SelectionOverlay(IDocument& document, ToolManager& manager, IToolManager::ATool::ID tool_id,
-                     SelectionState& state);
+    SelectionOverlay(IDocument& document, ToolManager& manager, IToolManager::ATool::ID tool_id, SelectionState& state);
 
     bool processEvent(const IInputPump::Event& event) override;
     void render() override;
@@ -31,10 +30,10 @@ private:
     static constexpr float HANDLE_RADIUS = 6.0F;
     static constexpr float HIT_RADIUS    = 10.0F;
 
-    IDocument&                      document_;
-    ToolManager&                    manager_;
-    IToolManager::ATool::ID         tool_id_;
-    SelectionState&                 state_;
+    IDocument&              document_;
+    ToolManager&            manager_;
+    IToolManager::ATool::ID tool_id_;
+    SelectionState&         state_;
 };
 
 } // namespace Yasha::Tools

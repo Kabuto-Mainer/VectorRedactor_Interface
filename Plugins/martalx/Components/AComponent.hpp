@@ -7,5 +7,4 @@ namespace MartAlx::Components
 
 using AComponent = IDocument::AShapeComponent;
 
-}
-
+} // namespace MartAlx::Components

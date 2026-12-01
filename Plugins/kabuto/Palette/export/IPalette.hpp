@@ -7,7 +7,7 @@
 namespace Kabuto
 {
 
-constexpr static const IID IID_PALETTE = 0x00'25125;
+constexpr static const IID IID_PALETTE = 0x0'02'51'25;
 
 class IPalette
 {

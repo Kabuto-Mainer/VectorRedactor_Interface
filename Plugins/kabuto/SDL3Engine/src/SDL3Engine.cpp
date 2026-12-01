@@ -37,11 +37,11 @@ namespace
 
 constexpr const char* ENGINE_CONFIG_FILENAME = "SDL3Engine.json";
 
-constexpr int   FONT_PROBE_SIZE     = 16;
-constexpr int   ELLIPSE_SEGMENTS    = 72;
-constexpr float VECTOR_ARROW_LENGTH = 10.0F;
-constexpr float VECTOR_ARROW_ANGLE  = 25.0F * std::numbers::pi_v<float> / 180.0F;
-constexpr float RAD_TO_DEG          = 180.0F / std::numbers::pi_v<float>;
+constexpr int   FONT_PROBE_SIZE              = 16;
+constexpr int   ELLIPSE_SEGMENTS             = 72;
+constexpr float VECTOR_ARROW_LENGTH          = 10.0F;
+constexpr float VECTOR_ARROW_ANGLE           = 25.0F * std::numbers::pi_v<float> / 180.0F;
+constexpr float RAD_TO_DEG                   = 180.0F / std::numbers::pi_v<float>;
 constexpr float MAX_ELLIPSE_PRIMITIVE_RADIUS = 512.0F;
 
 void logSdlError(const char* what)
@@ -981,7 +981,7 @@ void SDL3Engine::drawPolygon(const std::vector<Vec2F>& points, const Color& colo
         ys.push_back(point.y());
     }
 
-    const auto count = static_cast<int>(points.size());
+    const auto                 count = static_cast<int>(points.size());
     const RenderBlendModeGuard restore_blend_mode(renderer_);
     const bool ok = filled ?
                         filledPolygonRGBA(renderer_, xs.data(), ys.data(), count, color.r, color.g, color.b, color.a) :
@@ -1020,10 +1020,7 @@ std::size_t SDL3Engine::TextCacheKeyHash::operator()(const TextCacheKey& key) co
 {
     std::size_t seed = 0;
 
-    const auto mix = [&seed](std::size_t value)
-    {
-        seed ^= value + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
-    };
+    const auto mix = [&seed](std::size_t value) { seed ^= value + 0x9E'37'79'B9U + (seed << 6U) + (seed >> 2U); };
 
     mix(std::hash<FontID>{}(key.font));
     mix(static_cast<std::size_t>(key.font_size));
@@ -1202,12 +1199,12 @@ void SDL3Engine::renderEllipse(const Color& color, const BoxF& box, float angle)
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!filledEllipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b,
@@ -1226,12 +1223,12 @@ void SDL3Engine::renderEllipseLines(const Color& color, const BoxF& box, float a
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!ellipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b, color.a))
@@ -1400,8 +1397,10 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         return;
     }
 
-    const TextCacheKey key{format.font, format.font_size, text, color, format.h_align,
-                           format.overflow_action, format.line_spacing, format.wrap, max_width, max_height};
+    const TextCacheKey key{
+        format.font,         format.font_size, text,      color,     format.h_align, format.overflow_action,
+        format.line_spacing, format.wrap,      max_width, max_height
+    };
 
     SDL_Texture* texture = nullptr;
     int          block_w = 0;
@@ -1611,16 +1610,16 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    if (ApplicationCore::instance().registerInterface(IID_VERTEX_RENDERER,
-                                                      static_cast<Kabuto::IVertexRenderer*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
+    if (ApplicationCore::instance().registerInterface(
+            IID_VERTEX_RENDERER, static_cast<Kabuto::IVertexRenderer*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
     {
         return false;
     }
 
-    if (ApplicationCore::instance().registerInterface(IID_RENDERER_CLIP,
-                                                      static_cast<Kabuto::IRendererClip*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
+    if (ApplicationCore::instance().registerInterface(
+            IID_RENDERER_CLIP, static_cast<Kabuto::IRendererClip*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
     {
         return false;
     }

@@ -20,7 +20,9 @@ private:
     std::unordered_map<ATool::ID, std::unique_ptr<ATool>> tools_;
     std::optional<ATool::ID>                              active_tool_id_;
 
-    ToolManager() : initialized_(true) {}
+    ToolManager() : initialized_(true)
+    {
+    }
     ~ToolManager() = default;
 
 public:

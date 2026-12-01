@@ -25,8 +25,8 @@ public:
     IToolManagerPro& operator=(const IToolManagerPro&) = delete;
     IToolManagerPro& operator=(IToolManagerPro&&)      = delete;
 
-    virtual void followAddTool(std::function<void(ID tool_id)>) = 0;
-    virtual void followRemoveTool(std::function<void(ID tool_id)>) = 0;
+    virtual void followAddTool(std::function<void(ID tool_id)>)                 = 0;
+    virtual void followRemoveTool(std::function<void(ID tool_id)>)              = 0;
     virtual void followSwitchTool(std::function<void(ID previous, ID current)>) = 0;
 }; // class IToolManagerPro
 

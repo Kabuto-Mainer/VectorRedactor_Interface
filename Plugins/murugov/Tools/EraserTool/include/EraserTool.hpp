@@ -38,7 +38,10 @@ public:
     EraserTool& operator=(const EraserTool&) = delete;
     EraserTool& operator=(EraserTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
     void deactivate();
@@ -85,16 +88,16 @@ inline void EraserTool::eraseAt(const Vec2F& global_pos)
         to_remove.insert(*hit);
     }
 
-    constexpr int                   SAMPLE_DIRS = 12;
-    constexpr std::array<float, 2>  RINGS       = {0.5F, 1.0F};
+    constexpr int                  SAMPLE_DIRS = 12;
+    constexpr std::array<float, 2> RINGS       = {0.5F, 1.0F};
 
     for (float ring_scale : RINGS)
     {
         const float r = radius_ * ring_scale;
         for (int i = 0; i < SAMPLE_DIRS; ++i)
         {
-            const float angle = (2.0F * std::numbers::pi_v<float> * static_cast<float>(i)) /
-                                static_cast<float>(SAMPLE_DIRS);
+            const float angle =
+                (2.0F * std::numbers::pi_v<float> * static_cast<float>(i)) / static_cast<float>(SAMPLE_DIRS);
             const Vec2F sample{global_pos.x() + std::cos(angle) * r, global_pos.y() + std::sin(angle) * r};
 
             if (const auto hit = document_.hitTest(sample); hit.has_value())
@@ -197,8 +200,8 @@ inline void EraserTool::render()
         return;
     }
 
-    const BoxF ring_box(cursor_global_.x() - radius_, cursor_global_.y() - radius_,
-                        cursor_global_.x() + radius_, cursor_global_.y() + radius_);
+    const BoxF ring_box(cursor_global_.x() - radius_, cursor_global_.y() - radius_, cursor_global_.x() + radius_,
+                        cursor_global_.y() + radius_);
 
     const IRenderer::Color ring_color = is_erasing_ ? IRenderer::Color::RED : IRenderer::Color::WHITE;
     renderer_.renderEllipseLines(ring_color, ring_box);

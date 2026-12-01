@@ -27,7 +27,10 @@ public:
     TObject::ID addButton(std::unique_ptr<UI::Button> button);
     bool        removeButton(TObject::ID button_id);
 
-    UI::ButtonPool& pool() { return pool_; }
+    UI::ButtonPool& pool()
+    {
+        return pool_;
+    }
 };
 
 class ToolBar final : public IToolBar
@@ -60,8 +63,14 @@ public:
 
     bool isValid() const;
 
-    void setActiveToolId(IToolManager::ATool::ID tool_id) { active_tool_ = tool_id; }
-    bool isToolActive(IToolManager::ATool::ID tool_id) const { return active_tool_ == tool_id; }
+    void setActiveToolId(IToolManager::ATool::ID tool_id)
+    {
+        active_tool_ = tool_id;
+    }
+    bool isToolActive(IToolManager::ATool::ID tool_id) const
+    {
+        return active_tool_ == tool_id;
+    }
 
     /* from IToolBar */
 

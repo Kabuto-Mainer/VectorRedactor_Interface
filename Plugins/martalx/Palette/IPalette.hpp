@@ -7,10 +7,9 @@ inline constexpr IID IID_PALETTE = 249;
 
 class IPalette
 {
-	public:
-		virtual ~IPalette() = default;
+public:
+    virtual ~IPalette() = default;
 
-		virtual IRenderer::Color color() const = 0;
-		virtual void setColor(const IRenderer::Color &color) = 0;
+    virtual IRenderer::Color color() const                           = 0;
+    virtual void             setColor(const IRenderer::Color& color) = 0;
 };
-

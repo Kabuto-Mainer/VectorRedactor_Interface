@@ -16,170 +16,171 @@ namespace MartAlx::UIFW
 
 class Icon
 {
-	public:
-		explicit Icon(IRenderer::TextureID texture);
-		explicit Icon(const std::string& filename);
+public:
+    explicit Icon(IRenderer::TextureID texture);
+    explicit Icon(const std::string& filename);
 
-		IRenderer::TextureID texture() const;
-		void render(const BoxF& box) const;
+    IRenderer::TextureID texture() const;
+    void                 render(const BoxF& box) const;
 
-	private:
-		IRenderer::TextureID texture_;
+private:
+    IRenderer::TextureID texture_;
 };
 
 class Text
 {
-	public:
-		Text();
-		explicit Text(const std::string &str, const IRenderer::Color &color = IRenderer::Color::BLACK);
+public:
+    Text();
+    explicit Text(const std::string& str, const IRenderer::Color& color = IRenderer::Color::BLACK);
 
-		static Text empty();
+    static Text empty();
 
-		void setStr(const std::string &str);
-		void clear();
+    void setStr(const std::string& str);
+    void clear();
 
-		void render(const BoxF &box) const;
+    void render(const BoxF& box) const;
 
-	private:
-		static constexpr auto FONT_FILENAME = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
+private:
+    static constexpr auto FONT_FILENAME = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
 
-		IRenderer::FontID font_;
-		std::string str_;
-		IRenderer::Color color_;
+    IRenderer::FontID font_;
+    std::string       str_;
+    IRenderer::Color  color_;
 };
 
 class BlankWindow : public TWidget
 {
-	public:
-		explicit BlankWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
+public:
+    explicit BlankWindow(const BoxF& box, const IRenderer::Color& background = IRenderer::Color::LIGHT_GRAY);
 
-		void setBackground(const IRenderer::Color& background);
+    void setBackground(const IRenderer::Color& background);
 
-		bool processEvent(const IInputPump::Event& event) override;
-		void render() override;
+    bool processEvent(const IInputPump::Event& event) override;
+    void render() override;
 
-	private:
-		IRenderer::Color background_;
+private:
+    IRenderer::Color background_;
 };
 
 class FramedWindow : public BlankWindow
 {
-	public:
-		explicit FramedWindow(const BoxF &box, const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
+public:
+    explicit FramedWindow(const BoxF& box, const IRenderer::Color& background = IRenderer::Color::LIGHT_GRAY);
 
-		void render() override;
+    void render() override;
 };
 
 class TextWindow : public BlankWindow
 {
-	public:
-		explicit TextWindow(const BoxF &box, const IRenderer::Color &color = IRenderer::Color::TRANSPARENT);
+public:
+    explicit TextWindow(const BoxF& box, const IRenderer::Color& color = IRenderer::Color::TRANSPARENT);
 
-		void setText(const Text &text);
-		void clear();
+    void setText(const Text& text);
+    void clear();
 
-		void render() override;
+    void render() override;
 
-	private:
-		Text text_;
+private:
+    Text text_;
 };
 
 class StandardWindow : public FramedWindow
 {
-	public:
-		explicit StandardWindow(const BoxF &box, const std::string &caption = "", const IRenderer::Color &background = IRenderer::Color::LIGHT_GRAY);
+public:
+    explicit StandardWindow(const BoxF& box, const std::string& caption = "",
+                            const IRenderer::Color& background = IRenderer::Color::LIGHT_GRAY);
 
-		void connectAtClosing(std::function<void()> callback);
+    void connectAtClosing(std::function<void()> callback);
 
-		bool processEvent(const IInputPump::Event &event) override;
-		void render() override;
+    bool processEvent(const IInputPump::Event& event) override;
+    void render() override;
 
-	private:
-		Signal<> at_closing_;
-		Text caption_;
+private:
+    Signal<> at_closing_;
+    Text     caption_;
 
-		void close() const;
+    void close() const;
 };
 
 class ColorPreviewWindow : public FramedWindow
 {
-	public:
-		explicit ColorPreviewWindow(const BoxF &box);
+public:
+    explicit ColorPreviewWindow(const BoxF& box);
 
-		void render() override;
+    void render() override;
 };
 
 class StatusBar : public FramedWindow
 {
-	public:
-		StatusBar();
+public:
+    StatusBar();
 
-		void print(IStatusBar::Status status, const Text &caption);
-		void clear();
+    void print(IStatusBar::Status status, const Text& caption);
+    void clear();
 
-		void render() override final;
+    void render() override final;
 
-	protected:
-		inline static const auto WIDGET_SIZE = BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F);
+protected:
+    inline static const auto WIDGET_SIZE = BoxF(0.0F, 1030.0F, 1920.0F, 1080.0F);
 
-	private:
-		Text caption_ = Text::empty();
-		IStatusBar::Status status_ = IStatusBar::Status::INFO;
+private:
+    Text               caption_ = Text::empty();
+    IStatusBar::Status status_  = IStatusBar::Status::INFO;
 };
 
 class AButton : public TWidget
 {
-	public:
-		enum class State
-		{
-			NORMAL,
-			HOVERED,
-			PRESSED,
-		};
+public:
+    enum class State
+    {
+        NORMAL,
+        HOVERED,
+        PRESSED,
+    };
 
-		AButton() = default;
-		explicit AButton(const BoxF &box);
+    AButton() = default;
+    explicit AButton(const BoxF& box);
 
-		State state() const;
-		void connectOnPress(std::function<void()> callback);
-		void connectOnHover(std::function<void()> callback);
+    State state() const;
+    void  connectOnPress(std::function<void()> callback);
+    void  connectOnHover(std::function<void()> callback);
 
-		void render() override = 0;
-		bool processEvent(const IInputPump::Event& event) override;
+    void render() override = 0;
+    bool processEvent(const IInputPump::Event& event) override;
 
-	private:
-		State    state_ = State::NORMAL;
-		Signal<> on_press_;
-		Signal<> on_hover_;
+private:
+    State    state_ = State::NORMAL;
+    Signal<> on_press_;
+    Signal<> on_hover_;
 };
 
 class TexturedButton : public AButton
 {
-	public:
-		struct Icons
-		{
-			Icon normal, hovered, pressed;
-		};
+public:
+    struct Icons
+    {
+        Icon normal, hovered, pressed;
+    };
 
-		explicit TexturedButton(const Icons& icons);
-		TexturedButton(const BoxF &box, const Icons &icons);
+    explicit TexturedButton(const Icons& icons);
+    TexturedButton(const BoxF& box, const Icons& icons);
 
-		void render() override final;
+    void render() override final;
 
-	private:
-		Icons icons_;
+private:
+    Icons icons_;
 };
 
 class StandardButton : public AButton
 {
-	public:
-		explicit StandardButton(const Icon &icon);
-		StandardButton(const BoxF &box, const Icon &icon);
+public:
+    explicit StandardButton(const Icon& icon);
+    StandardButton(const BoxF& box, const Icon& icon);
 
-		void render() override;
+    void render() override;
 
-	private:
-		Icon icon_;
+private:
+    Icon icon_;
 };
 
 /* NOTE:
@@ -188,110 +189,109 @@ class StandardButton : public AButton
  */
 class ToggleButton : public StandardButton
 {
-	public:
-		explicit ToggleButton(const Icon &icon);
-		ToggleButton(const BoxF &box, const Icon &icon);
+public:
+    explicit ToggleButton(const Icon& icon);
+    ToggleButton(const BoxF& box, const Icon& icon);
 
-		void connectIsToggled(std::function<bool()> callback);
-		void render() override;
+    void connectIsToggled(std::function<bool()> callback);
+    void render() override;
 
-	private:
-		std::function<bool()> is_toggled_;
+private:
+    std::function<bool()> is_toggled_;
 };
 
 class MoveableButton : public StandardButton
 {
-	public:
-		MoveableButton(const BoxF &box, const Icon &icon);
+public:
+    MoveableButton(const BoxF& box, const Icon& icon);
 
-		void move(const Vec2F &center);
-		void connectOnMotion(std::function<void(const Vec2F &)> callback);
-		bool processEvent(const IInputPump::Event &event) override;
+    void move(const Vec2F& center);
+    void connectOnMotion(std::function<void(const Vec2F&)> callback);
+    bool processEvent(const IInputPump::Event& event) override;
 
-	private:
-		Signal<const Vec2F &> on_motion_;
+private:
+    Signal<const Vec2F&> on_motion_;
 };
 
 class ASwitcher : public TWidget
 {
-	private:
-		std::optional<ID> toggled_button_;
+private:
+    std::optional<ID> toggled_button_;
 
-	protected:
-		Signal<ID> on_switch_;
-		Signal<ID> on_hover_;
+protected:
+    Signal<ID> on_switch_;
+    Signal<ID> on_hover_;
 
-		ID addToggleButton(const BoxF &box, const Icon &icon);
+    ID addToggleButton(const BoxF& box, const Icon& icon);
 
-	public:
-		std::optional<ID> toggledButton() const;
-		void setToggledButton(std::optional<ID> button);
+public:
+    std::optional<ID> toggledButton() const;
+    void              setToggledButton(std::optional<ID> button);
 
-		virtual ID addButton(const Icon &icon) = 0;
-		void connectOnSwitch(std::function<void(ID)> callback);
-		void connectOnHover(std::function<void(ID)> callback);
+    virtual ID addButton(const Icon& icon) = 0;
+    void       connectOnSwitch(std::function<void(ID)> callback);
+    void       connectOnHover(std::function<void(ID)> callback);
 
-		void render() override final;
-		bool processEvent(const IInputPump::Event &event) override final;
+    void render() override final;
+    bool processEvent(const IInputPump::Event& event) override final;
 };
 
 class HorizontalSwitcher : public ASwitcher
 {
-	private:
-		const Vec2F button_size_;
+private:
+    const Vec2F button_size_;
 
-	public:
-		explicit HorizontalSwitcher(const BoxF &top_left_button_box);
+public:
+    explicit HorizontalSwitcher(const BoxF& top_left_button_box);
 
-		ID addButton(const Icon &icon) override final;
+    ID addButton(const Icon& icon) override final;
 };
 
 class VerticalSwitcher : public ASwitcher
 {
-	private:
-		const Vec2F button_size_;
+private:
+    const Vec2F button_size_;
 
-	public:
-		explicit VerticalSwitcher(const BoxF &top_left_button_box);
+public:
+    explicit VerticalSwitcher(const BoxF& top_left_button_box);
 
-		ID addButton(const Icon &icon) override final;
+    ID addButton(const Icon& icon) override final;
 };
 
 class Slider : public FramedWindow
 {
-	public:
-		explicit Slider(const Vec2F &left_top, float value = 0.0F);
+public:
+    explicit Slider(const Vec2F& left_top, float value = 0.0F);
 
-		void connectOnTuning(std::function<void(float)> callback);
-		void setValue(float value);
-		float value() const;
+    void  connectOnTuning(std::function<void(float)> callback);
+    void  setValue(float value);
+    float value() const;
 
-	protected:
-		inline static const auto WIDGET_SIZE = Vec2F(50.0F, 100.0F);
-		inline static const auto SLIDER_BUTTON_SIZE = Vec2F(50.0F, 10.0F);
+protected:
+    inline static const auto WIDGET_SIZE        = Vec2F(50.0F, 100.0F);
+    inline static const auto SLIDER_BUTTON_SIZE = Vec2F(50.0F, 10.0F);
 
-	private:
-		ID slider_button_id_;
-		float value_;
-		Signal<float> on_tuning_;
+private:
+    ID            slider_button_id_;
+    float         value_;
+    Signal<float> on_tuning_;
 };
 
 class CaptionedSlider : public Slider
 {
-	public:
-		using CaptionCallback = Text();
+public:
+    using CaptionCallback = Text();
 
-		explicit CaptionedSlider(std::function<CaptionCallback> get_caption, const Vec2F &left_top, float value = 0.0F);
+    explicit CaptionedSlider(std::function<CaptionCallback> get_caption, const Vec2F& left_top, float value = 0.0F);
 
-		void render() override;
+    void render() override;
 
-	protected:
-		inline static const auto CAPTION_SIZE = Vec2F(WIDGET_SIZE.x(), 12.0F);
+protected:
+    inline static const auto CAPTION_SIZE = Vec2F(WIDGET_SIZE.x(), 12.0F);
 
-	private:
-		ID text_window_id_;
-		std::function<CaptionCallback> get_caption_;
+private:
+    ID                             text_window_id_;
+    std::function<CaptionCallback> get_caption_;
 };
 
-}
-
+} // namespace MartAlx::UIFW

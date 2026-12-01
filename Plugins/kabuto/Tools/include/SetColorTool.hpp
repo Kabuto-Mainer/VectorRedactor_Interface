@@ -27,7 +27,7 @@ namespace Tools
 class SetColorTool final : public IToolManager::ATool
 {
 public:
-    static constexpr IToolManager::ATool::ID ID    = 1;
+    static constexpr IToolManager::ATool::ID ID = 1;
 
     SetColorTool(IDocument& document, IPalette& palette);
     ~SetColorTool() override = default;
@@ -76,8 +76,7 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline SetColorTool::SetColorTool(IDocument& document, IPalette& palette) :
-    document_(document), palette_(palette)
+inline SetColorTool::SetColorTool(IDocument& document, IPalette& palette) : document_(document), palette_(palette)
 {
 }
 

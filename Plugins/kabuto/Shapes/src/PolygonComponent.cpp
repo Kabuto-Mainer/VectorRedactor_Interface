@@ -14,7 +14,7 @@ namespace Shapes
 namespace
 {
 
-constexpr std::size_t MIN_POINTS = 3;
+constexpr std::size_t MIN_POINTS                  = 3;
 constexpr float       DEGENERATE_TRIANGLE_EPSILON = 1e-6F;
 
 void resetTesselator(TESStesselator*& tesselator)
@@ -50,7 +50,8 @@ void PolygonComponent::update() const
     cache_.vertex.clear();
     cache_dirty_ = false;
 
-    if (cache_.tesselator == nullptr || points_.size() < MIN_POINTS ||
+    if (cache_.tesselator == nullptr ||
+        points_.size() < MIN_POINTS ||
         points_.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
     {
         return;
