@@ -42,11 +42,12 @@ public:
 
     IToolManager::ATool::ID id() const override;
     bool                    processEvent(const IInputPump::Event& event) override;
+    void                    enable() override;
     /**
      * Drops a pan that was in progress, so a release lost while another tool
      * was active cannot leave the camera attached to the cursor.
      */
-    void deactivate();
+    void disable() override;
 
 private:
     bool processMouse(const IInputPump::EventMouse& mouse);
@@ -80,7 +81,11 @@ inline IToolManager::ATool::ID CameraTool::id() const
     return ID;
 }
 
-inline void CameraTool::deactivate()
+inline void CameraTool::enable()
+{
+}
+
+inline void CameraTool::disable()
 {
     pan_button_.reset();
 }

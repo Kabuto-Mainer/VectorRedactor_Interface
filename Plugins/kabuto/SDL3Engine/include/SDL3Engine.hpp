@@ -1,5 +1,9 @@
 #pragma once
 
+<<<<<<< HEAD
+#include "Common/IRendererEx1.hpp"
+=======
+>>>>>>> origin/Release
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
@@ -27,7 +31,7 @@ namespace Kabuto
 namespace Engine
 {
 
-class SDL3Engine final : public IRenderer, public IInputPump, public IVertexRenderer, public IRendererClip
+class SDL3Engine final : public IRenderer, public IInputPump, public Common::IRendererEx1
 {
 private:
     struct Font
@@ -140,12 +144,10 @@ public:
     void renderText(const Color& color, const BoxF& box, const std::string& text, const TextFormat& format,
                     float angle = 0) override;
 
-    /* from IRendererClip */
+    /* from IRendererEx1 */
 
     void pushClip(const BoxF& box) override;
     void popClip() override;
-
-    /* from IVertexRenderer */
 
     void renderVertex(const Color& color, const Vertex& vertex) override;
     void renderVertexLine(const Color& color, const Vertex& vertex) override;

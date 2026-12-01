@@ -1,6 +1,6 @@
 CXX      := clang++
 CXXFLAGS ?= -std=c++23 -fpic -g -Wall -Wextra
-INCLUDES := -I../../../SDK -I../../../ -I. -Iinclude
+INCLUDES := -I../../../SDK -I../../../ -I../../../Plugins/ -I. -Iinclude
 
 SOURCES := src/Polygon.cpp src/PolygonComponent.cpp
 HEADERS := $(wildcard export/*.hpp)

@@ -1,25 +1,28 @@
 #include "include/Document.hpp"
 
+#include "Common/IShapeFactory.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
 #include "export/ICamera.hpp"
-// #include "export/EllipseShape.hpp"
-// #include "export/RectangleShape.hpp"
+#include "export/IHistory.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <json/json.h>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace Kabuto
 {
@@ -55,60 +58,51 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / DOCUMENT_CONFIG_FILENAME;
 }
 
-float readFloat(const Json::Value& root, const char* field, float fallback, const std::filesystem::path& path)
+float readFloat(const Kabuto::IJSON::Value& root, const char* field, float fallback)
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
     {
         return fallback;
     }
 
-    constexpr double FLOAT_MAX = static_cast<double>(std::numeric_limits<float>::max());
+    const float number = value->getValue();
+    return std::isfinite(number) ? number : fallback;
+}
 
-    if (!value.isNumeric())
+Kabuto::IJSON* queryJSON()
+{
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Document config '%s': invalid '%s', using default",
-                             path.string().c_str(), field);
-        return fallback;
+        return nullptr;
     }
-
-    const double number = value.asDouble();
-    if (!std::isfinite(number) || number > FLOAT_MAX || number < -FLOAT_MAX)
-    {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Document config '%s': invalid '%s', using default",
-                             path.string().c_str(), field);
-        return fallback;
-    }
-
-    return static_cast<float>(number);
+    return json;
 }
 
 DocumentConfig loadDocumentConfig(const std::filesystem::path& path)
 {
     DocumentConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Document config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Document config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Document config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Document config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    config.min_scale = readFloat(root, "min_scale", config.min_scale, path);
-    config.max_scale = readFloat(root, "max_scale", config.max_scale, path);
+    config.min_scale = readFloat(*root, "min_scale", config.min_scale);
+    config.max_scale = readFloat(*root, "max_scale", config.max_scale);
 
     if (config.min_scale <= 0.0F || config.max_scale <= config.min_scale)
     {
@@ -123,6 +117,46 @@ DocumentConfig loadDocumentConfig(const std::filesystem::path& path)
 Vec2F clampScaling(const Vec2F& scaling, float min_scale, float max_scale)
 {
     return Vec2F{std::clamp(scaling.x(), min_scale, max_scale), std::clamp(scaling.y(), min_scale, max_scale)};
+}
+
+enum class HistoryAction
+{
+    UNDO,
+    REDO,
+};
+
+std::optional<HistoryAction> historyAction(const IInputPump::EventKeyboard& keyboard)
+{
+    using Key      = IInputPump::EventKeyboard::Key;
+    using Modifier = IInputPump::EventKeyboard::Modifier;
+    using Type     = IInputPump::EventKeyboard::Type;
+
+    if (keyboard.type() != Type::KEY_DOWN)
+    {
+        return std::nullopt;
+    }
+
+    auto& modifiers = const_cast<IInputPump::EventKeyboard&>(keyboard);
+
+    const bool ctrl = modifiers.hasModifiers(Modifier::LEFT_CTRL) || modifiers.hasModifiers(Modifier::RIGHT_CTRL);
+    if (!ctrl)
+    {
+        return std::nullopt;
+    }
+
+    if (keyboard.key() == Key::Z)
+    {
+        const bool shift =
+            modifiers.hasModifiers(Modifier::LEFT_SHIFT) || modifiers.hasModifiers(Modifier::RIGHT_SHIFT);
+        return shift ? HistoryAction::REDO : HistoryAction::UNDO;
+    }
+
+    if (keyboard.key() == Key::Y)
+    {
+        return HistoryAction::REDO;
+    }
+
+    return std::nullopt;
 }
 
 } // namespace
@@ -181,6 +215,29 @@ void TDocument::accept(IDocument::Visitor& visitor) const
 
 bool TDocument::processEvent(const IInputPump::Event& event)
 {
+    if (const auto* keyboard = std::get_if<IInputPump::EventKeyboard>(&event))
+    {
+        if (const auto action = historyAction(*keyboard))
+        {
+            Kabuto::IHistory* history = nullptr;
+            if (ApplicationCore::instance().queryInterface(Kabuto::IID_HISTORY, reinterpret_cast<void**>(&history)) ==
+                    ApplicationCore::Error::SUCCESS &&
+                history != nullptr)
+            {
+                if (action == HistoryAction::REDO)
+                {
+                    history->redo();
+                }
+                else
+                {
+                    history->undo();
+                }
+            }
+
+            return true;
+        }
+    }
+
     IToolManager* tool_manager = nullptr;
 
     auto result = ApplicationCore::instance().queryInterface(IID_TOOL_MANAGER, reinterpret_cast<void**>(&tool_manager));
@@ -342,6 +399,152 @@ Vec2F CDocument::mapGlobalToLocal(const Vec2F& pos) const
     return node()->mapGlobalToLocal(pos);
 }
 
+namespace
+{
+
+Common::IShapeFactory* queryShapeFactory()
+{
+    Common::IShapeFactory* factory = nullptr;
+    if (ApplicationCore::instance().queryInterface(Common::IID_SHAPE_FACTORY, reinterpret_cast<void**>(&factory)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return factory;
+}
+
+class CollectIdsVisitor final : public IDocument::Visitor
+{
+public:
+    bool visit(IDocument::TShape& shape) override
+    {
+        ids_.push_back(shape.id());
+        return true;
+    }
+
+    bool visit(const IDocument::TShape& shape) override
+    {
+        ids_.push_back(shape.id());
+        return true;
+    }
+
+    std::vector<TObject::ID> ids_;
+}; // class CollectIdsVisitor
+
+} // namespace
+
+/* CHistory */
+
+CHistory& CHistory::instance()
+{
+    static CHistory history;
+    return history;
+}
+
+CHistory::CHistory() : directory_(executableDirectory() / ".history")
+{
+    /* Drop stale snapshots left over from a previous (possibly crashed) run. */
+    std::error_code error;
+    std::filesystem::remove_all(directory_, error);
+}
+
+CHistory::~CHistory()
+{
+    std::error_code error;
+    std::filesystem::remove_all(directory_, error);
+}
+
+std::filesystem::path CHistory::snapshotPath(std::size_t index) const
+{
+    return directory_ / ("snapshot_" + std::to_string(index));
+}
+
+void CHistory::dropRedoTail()
+{
+    if (position_ + 1 >= snapshots_.size())
+    {
+        return;
+    }
+
+    for (std::size_t index = position_ + 1; index < snapshots_.size(); ++index)
+    {
+        std::error_code error;
+        std::filesystem::remove(snapshots_[index], error);
+    }
+
+    snapshots_.erase(snapshots_.begin() + static_cast<std::ptrdiff_t>(position_ + 1), snapshots_.end());
+}
+
+void CHistory::clearDocument()
+{
+    CollectIdsVisitor visitor;
+    CDocument::instance().accept(visitor);
+
+    for (const TObject::ID id : visitor.ids_)
+    {
+        CDocument::instance().removeShape(id);
+    }
+}
+
+void CHistory::restore(const std::filesystem::path& path)
+{
+    clearDocument();
+
+    Common::IShapeFactory* factory = queryShapeFactory();
+    if (factory != nullptr)
+    {
+        factory->load(path.string());
+    }
+}
+
+void CHistory::commit()
+{
+    Common::IShapeFactory* factory = queryShapeFactory();
+    if (factory == nullptr)
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::ERROR,
+                             "History can't find the shape factory to save a snapshot");
+        return;
+    }
+
+    std::error_code error;
+    std::filesystem::create_directories(directory_, error);
+
+    dropRedoTail();
+
+    const std::filesystem::path path = snapshotPath(next_index_++);
+    if (!factory->save(path.string()))
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "History can't save a document snapshot");
+        return;
+    }
+
+    snapshots_.push_back(path);
+    position_ = snapshots_.size() - 1;
+}
+
+void CHistory::undo()
+{
+    if (position_ == 0)
+    {
+        return;
+    }
+
+    --position_;
+    restore(snapshots_[position_]);
+}
+
+void CHistory::redo()
+{
+    if (position_ + 1 >= snapshots_.size())
+    {
+        return;
+    }
+
+    ++position_;
+    restore(snapshots_[position_]);
+}
+
 }; // namespace Document
 
 }; // namespace Kabuto
@@ -390,10 +593,18 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     const ApplicationCore::Error error_2 =
         core.registerInterface(Kabuto::IID_ICAMERA, static_cast<void*>(static_cast<Kabuto::ICamera*>(&document)));
 
-    if (error_1 != ApplicationCore::Error::SUCCESS || error_2 != ApplicationCore::Error::SUCCESS)
+    const ApplicationCore::Error error_3 = core.registerInterface(
+        Kabuto::IID_HISTORY, static_cast<void*>(static_cast<Kabuto::IHistory*>(&Kabuto::Document::CHistory::instance()))
+    );
+
+    if (error_1 != ApplicationCore::Error::SUCCESS ||
+        error_2 != ApplicationCore::Error::SUCCESS ||
+        error_3 != ApplicationCore::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Failed to register IDocument: %s",
-                             ApplicationCore::strError(error_1 != ApplicationCore::Error::SUCCESS ? error_1 : error_2));
+                             ApplicationCore::strError(error_1 != ApplicationCore::Error::SUCCESS ? error_1 :
+                                                       error_2 != ApplicationCore::Error::SUCCESS ? error_2 :
+                                                                                                    error_3));
 
         desktop->remove(document_node->id());
         document.unbindNode();

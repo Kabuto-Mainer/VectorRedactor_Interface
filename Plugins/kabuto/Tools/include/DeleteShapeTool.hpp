@@ -5,6 +5,7 @@
 #include "Interfaces/IToolManager.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
+#include "export/IHistory.hpp"
 
 #include <optional>
 #include <variant>
@@ -26,7 +27,7 @@ class DeleteShapeTool final : public IToolManager::ATool
 public:
     static constexpr IToolManager::ATool::ID ID = 2;
 
-    DeleteShapeTool(IDocument& document);
+    DeleteShapeTool(IDocument& document, IHistory& history);
     ~DeleteShapeTool() override = default;
 
     DeleteShapeTool(const DeleteShapeTool&)            = delete;
@@ -36,20 +37,31 @@ public:
 
     IToolManager::ATool::ID id() const override;
     bool                    processEvent(const IInputPump::Event& event) override;
+    void                    enable() override;
+    void                    disable() override;
 
 private:
     IDocument& document_;
+    IHistory&  history_;
 }; // class DeleteShapeTool
 
 /* ====================== Implementation ====================== */
 
-inline DeleteShapeTool::DeleteShapeTool(IDocument& document) : document_(document)
+inline DeleteShapeTool::DeleteShapeTool(IDocument& document, IHistory& history) : document_(document), history_(history)
 {
 }
 
 inline IToolManager::ATool::ID DeleteShapeTool::id() const
 {
     return ID;
+}
+
+inline void DeleteShapeTool::enable()
+{
+}
+
+inline void DeleteShapeTool::disable()
+{
 }
 
 inline bool DeleteShapeTool::processEvent(const IInputPump::Event& event)
@@ -64,6 +76,7 @@ inline bool DeleteShapeTool::processEvent(const IInputPump::Event& event)
     if (shape_id.has_value())
     {
         document_.removeShape(*shape_id);
+        history_.commit();
     }
 
     return true;

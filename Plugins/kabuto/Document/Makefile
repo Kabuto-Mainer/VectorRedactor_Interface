@@ -1,6 +1,6 @@
 CXX       := clang++
 CXXFLAGS  := -std=c++23 -fPIC -g -Wall -Wextra
-INCLUDES  := -Iinclude -I../../../SDK -I.
+INCLUDES  := -Iinclude -I../../../SDK -I../../../Plugins/ -I.
 SRCS      := src/Document.cpp
 BASE_NAME := libkabuto_Document
 
@@ -11,7 +11,7 @@ ifeq ($(UNAME_S),Darwin)
 	LDFLAGS := -dynamiclib -undefined dynamic_lookup
 else
 	TARGET  := $(BASE_NAME).so
-	LDFLAGS := -shared
+	LDFLAGS := -shared -ljsoncpp
 endif
 
 all: $(TARGET)

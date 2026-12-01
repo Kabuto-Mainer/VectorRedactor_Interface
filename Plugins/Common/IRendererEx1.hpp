@@ -3,10 +3,11 @@
 #include "Interfaces/IRenderer.hpp"
 #include "Utils/Vec2F.hpp"
 
-constexpr static const IID IID_RENDERER_EX1 = 0xFF'FC'FE'30'66'CF'AC'86;
 
 namespace Common
 {
+
+constexpr static const IID IID_RENDERER_EX1 = 0xFF'FC'FE'30'66'CF'AC'86;
 
 class IRendererEx1
 {

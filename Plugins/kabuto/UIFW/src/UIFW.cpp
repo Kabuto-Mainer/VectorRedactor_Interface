@@ -1,3 +1,4 @@
+#include "Common/IRendererEx1.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
@@ -6,7 +7,7 @@
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/IUIFramework.hpp"
-#include "kabuto/SDL3Engine/export/IRendererClip.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +17,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <json/json.h>
 #include <list>
 #include <memory>
 #include <optional>
@@ -221,7 +221,7 @@ struct RenderContext
     const Style*                     style = nullptr;
     std::optional<IRenderer::FontID> font;
     mutable IRenderer*               renderer = nullptr;
-    mutable IRendererClip*           clip     = nullptr;
+    mutable Common::IRendererEx1*    clip     = nullptr;
 };
 
 BoxF makeBox(const Vec2F& pos, const Vec2F& size)
@@ -356,12 +356,6 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
-{
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
-}
-
 int hexDigit(char value)
 {
     if (value >= '0' && value <= '9')
@@ -390,14 +384,8 @@ std::optional<uint8_t> parseByte(const std::string& text, std::size_t index)
     return static_cast<uint8_t>(high * 16 + low);
 }
 
-std::optional<IRenderer::Color> parseColor(const Json::Value& value)
+std::optional<IRenderer::Color> parseColor(const std::string& text)
 {
-    if (!value.isString())
-    {
-        return std::nullopt;
-    }
-
-    const std::string text = value.asString();
     if ((text.size() != 7 && text.size() != 9) || text.front() != '#')
     {
         return std::nullopt;
@@ -425,231 +413,227 @@ std::optional<IRenderer::Color> parseColor(const Json::Value& value)
     return IRenderer::Color{*red, *green, *blue, alpha};
 }
 
-void readIntField(const Json::Value& object, const char* field, int& target, const std::filesystem::path& path,
-                  int minimum)
+std::optional<IRenderer::Color> parseColorField(const Kabuto::IJSON::Value& object, const char* field)
 {
-    const Json::Value& value = object[field];
-    if (value.isNull())
+    const auto value = object.get<Kabuto::IJSON::TypeValue::STRING>(field);
+    if (!value)
+    {
+        return std::nullopt;
+    }
+    return parseColor(value->getValue());
+}
+
+void readIntField(const Kabuto::IJSON::Value& object, const char* field, int& target, int minimum)
+{
+    const auto value = object.get<Kabuto::IJSON::TypeValue::INT>(field);
+    if (value && value->getValue() >= minimum)
+    {
+        target = value->getValue();
+    }
+}
+
+void readFloatField(const Kabuto::IJSON::Value& object, const char* field, float& target, float minimum, float maximum)
+{
+    const auto value = object.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
     {
         return;
     }
-    if (value.isInt() && value.asInt() >= minimum)
+
+    const float parsed = value->getValue();
+    if (parsed >= minimum && parsed <= maximum)
     {
-        target = value.asInt();
-        return;
+        target = parsed;
     }
-    logInvalidConfigField(path, field);
 }
 
-void readFloatField(const Json::Value& object, const char* field, float& target, const std::filesystem::path& path,
-                    float minimum, float maximum)
+std::optional<Kabuto::IJSON::Value> objectField(const Kabuto::IJSON::Value& root, const char* field)
 {
-    const Json::Value& value = object[field];
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::OBJECT>(field);
+    if (!value)
     {
-        return;
+        return std::nullopt;
     }
-    if (value.isNumeric())
-    {
-        const float parsed = value.asFloat();
-        if (parsed >= minimum && parsed <= maximum)
-        {
-            target = parsed;
-            return;
-        }
-    }
-    logInvalidConfigField(path, field);
+    return value->getValue();
 }
 
-const Json::Value* objectField(const Json::Value& root, const char* field, const std::filesystem::path& path)
+void readFontConfig(const Kabuto::IJSON::Value& root, Style& style)
 {
-    const Json::Value& value = root[field];
-    if (value.isNull())
-    {
-        return nullptr;
-    }
-    if (!value.isObject())
-    {
-        logInvalidConfigField(path, field);
-        return nullptr;
-    }
-    return &value;
-}
-
-void readFontConfig(const Json::Value& root, const std::filesystem::path& path, Style& style)
-{
-    const Json::Value* font = objectField(root, "font", path);
-    if (font == nullptr)
+    const auto font = objectField(root, "font");
+    if (!font)
     {
         return;
     }
-    readIntField(*font, "size", style.font_size, path, 1);
-    readFloatField(*font, "width_factor", style.text_width_factor, path, 0.0F, 10.0F);
+
+    readIntField(*font, "size", style.font_size, 1);
+    readFloatField(*font, "width_factor", style.text_width_factor, 0.0F, 10.0F);
 }
 
-void readLayoutConfig(const Json::Value& root, const std::filesystem::path& path, Style& style)
+void readLayoutConfig(const Kabuto::IJSON::Value& root, Style& style)
 {
-    const Json::Value* layout = objectField(root, "layout", path);
-    if (layout == nullptr)
+    const auto layout = objectField(root, "layout");
+    if (!layout)
     {
         return;
     }
-    readFloatField(*layout, "padding", style.padding, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "header_height", style.header_height, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "accent_line_height", style.accent_line_height, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "close_button_size", style.close_button_size, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "menu_item_width", style.menu_item_width, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "menu_item_height", style.menu_item_height, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "pool_gap", style.pool_gap, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "pool_drag_edge", style.pool_drag_edge, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "scrollbar_width", style.scrollbar_width, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "scrollbar_min_thumb", style.scrollbar_min_thumb, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "scroll_step", style.scroll_step, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "focus_border_width", style.focus_border_width, path, 0.0F, 10'000.0F);
-    readFloatField(*layout, "caret_width", style.caret_width, path, 0.0F, 10'000.0F);
+
+    readFloatField(*layout, "padding", style.padding, 0.0F, 10'000.0F);
+    readFloatField(*layout, "header_height", style.header_height, 0.0F, 10'000.0F);
+    readFloatField(*layout, "accent_line_height", style.accent_line_height, 0.0F, 10'000.0F);
+    readFloatField(*layout, "close_button_size", style.close_button_size, 0.0F, 10'000.0F);
+    readFloatField(*layout, "menu_item_width", style.menu_item_width, 0.0F, 10'000.0F);
+    readFloatField(*layout, "menu_item_height", style.menu_item_height, 0.0F, 10'000.0F);
+    readFloatField(*layout, "pool_gap", style.pool_gap, 0.0F, 10'000.0F);
+    readFloatField(*layout, "pool_drag_edge", style.pool_drag_edge, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scrollbar_width", style.scrollbar_width, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scrollbar_min_thumb", style.scrollbar_min_thumb, 0.0F, 10'000.0F);
+    readFloatField(*layout, "scroll_step", style.scroll_step, 0.0F, 10'000.0F);
+    readFloatField(*layout, "focus_border_width", style.focus_border_width, 0.0F, 10'000.0F);
+    readFloatField(*layout, "caret_width", style.caret_width, 0.0F, 10'000.0F);
 }
 
-void readPaletteConfig(const Json::Value& root, const std::filesystem::path& path, PaletteStyle& palette)
-{
-    const Json::Value* value = objectField(root, "palette", path);
-    if (value == nullptr)
-    {
-        return;
-    }
-    readFloatField(*value, "lightness_threshold", palette.lightness_threshold, path, 0.0F, 1.0F);
-    readFloatField(*value, "secondary_tint", palette.secondary_tint, path, 0.0F, 1.0F);
-    readFloatField(*value, "canvas_tint", palette.canvas_tint, path, 0.0F, 1.0F);
-    readFloatField(*value, "hover_mix", palette.hover_mix, path, 0.0F, 1.0F);
-    readFloatField(*value, "pressed_mix", palette.pressed_mix, path, 0.0F, 1.0F);
-    readFloatField(*value, "border_mix", palette.border_mix, path, 0.0F, 1.0F);
-    readFloatField(*value, "dark_surface_lift", palette.dark_surface_lift, path, 0.0F, 1.0F);
-    readFloatField(*value, "light_surface_lift", palette.light_surface_lift, path, 0.0F, 1.0F);
-}
-
+<<<<<<< HEAD
+void readPaletteConfig(const Kabuto::IJSON::Value& root, PaletteStyle& palette)
+=======
 void readThemesConfig(const Json::Value& root, const std::filesystem::path& path, std::vector<ThemeDescription>& themes)
+>>>>>>> origin/Release
 {
-    const Json::Value& value = root["themes"];
-    if (value.isNull())
+    const auto value = objectField(root, "palette");
+    if (!value)
     {
         return;
     }
-    if (!value.isArray())
+
+    readFloatField(*value, "lightness_threshold", palette.lightness_threshold, 0.0F, 1.0F);
+    readFloatField(*value, "secondary_tint", palette.secondary_tint, 0.0F, 1.0F);
+    readFloatField(*value, "canvas_tint", palette.canvas_tint, 0.0F, 1.0F);
+    readFloatField(*value, "hover_mix", palette.hover_mix, 0.0F, 1.0F);
+    readFloatField(*value, "pressed_mix", palette.pressed_mix, 0.0F, 1.0F);
+    readFloatField(*value, "border_mix", palette.border_mix, 0.0F, 1.0F);
+    readFloatField(*value, "dark_surface_lift", palette.dark_surface_lift, 0.0F, 1.0F);
+    readFloatField(*value, "light_surface_lift", palette.light_surface_lift, 0.0F, 1.0F);
+}
+
+void readThemesConfig(const Kabuto::IJSON::Value& root, std::vector<ThemeDescription>& themes)
+{
+    const auto value = root.get<Kabuto::IJSON::TypeValue::ARRAY>("themes");
+    if (!value)
     {
-        logInvalidConfigField(path, "themes");
         return;
     }
+
+    const Kabuto::IJSON::Value array = value->getValue();
 
     std::vector<ThemeDescription> parsed;
-    for (const Json::Value& item : value)
+    for (std::size_t index = 0; index < array.size(); ++index)
     {
-        if (!item.isObject() || !item["name"].isString() || item["name"].asString().empty())
+        const auto item = array[index];
+        if (!item)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s': invalid theme entry, skipped",
-                                 path.string().c_str());
             continue;
         }
 
-        const std::string name = item["name"].asString();
+        const auto name = item->get<Kabuto::IJSON::TypeValue::STRING>("name");
+        if (!name || name->getValue().empty())
+        {
+            continue;
+        }
 
-        const std::optional<IRenderer::Color> primary   = parseColor(item["primary"]);
-        const std::optional<IRenderer::Color> secondary = parseColor(item["secondary"]);
-        const std::optional<IRenderer::Color> neutral   = parseColor(item["neutral"]);
-        const std::optional<IRenderer::Color> accent    = parseColor(item["accent"]);
-        const std::optional<IRenderer::Color> unical    = parseColor(item["unical"]);
+        const std::optional<IRenderer::Color> primary   = parseColorField(*item, "primary");
+        const std::optional<IRenderer::Color> secondary = parseColorField(*item, "secondary");
+        const std::optional<IRenderer::Color> neutral   = parseColorField(*item, "neutral");
+        const std::optional<IRenderer::Color> accent    = parseColorField(*item, "accent");
+        const std::optional<IRenderer::Color> unical    = parseColorField(*item, "unical");
         if (!primary || !secondary || !neutral || !accent || !unical)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                                 "UI config '%s': theme '%s' has invalid colors, skipped", path.string().c_str(),
-                                 name.c_str());
             continue;
         }
 
-        parsed.push_back(ThemeDescription{name, *primary, *secondary, *neutral, *accent, *unical});
+        parsed.push_back(ThemeDescription{name->getValue(), *primary, *secondary, *neutral, *accent, *unical});
     }
 
-    if (parsed.empty())
+    if (!parsed.empty())
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s': no valid themes, using defaults",
-                             path.string().c_str());
-        return;
+        themes = std::move(parsed);
     }
-
-    themes = std::move(parsed);
 }
 
-void readFontsConfig(const Json::Value& root, const std::filesystem::path& path, std::vector<std::string>& fonts)
+void readFontsConfig(const Kabuto::IJSON::Value& root, std::vector<std::string>& fonts)
 {
-    const Json::Value& value = root["fonts"];
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::ARRAY>("fonts");
+    if (!value)
     {
         return;
     }
-    if (!value.isArray())
-    {
-        logInvalidConfigField(path, "fonts");
-        return;
-    }
+
+    const Kabuto::IJSON::Value array = value->getValue();
 
     std::vector<std::string> parsed;
-    for (const Json::Value& item : value)
+    for (std::size_t index = 0; index < array.size(); ++index)
     {
-        if (!item.isString() || item.asString().empty())
+        const auto item = array[index];
+        if (!item)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s': invalid font entry, skipped",
-                                 path.string().c_str());
             continue;
         }
-        parsed.push_back(item.asString());
+
+        const auto text = item->get<Kabuto::IJSON::TypeValue::STRING>();
+        if (text && !text->getValue().empty())
+        {
+            parsed.push_back(text->getValue());
+        }
     }
 
-    if (parsed.empty())
+    if (!parsed.empty())
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s': no valid fonts, using defaults",
-                             path.string().c_str());
-        return;
+        fonts = std::move(parsed);
     }
+}
 
-    fonts = std::move(parsed);
+Kabuto::IJSON* queryJSON()
+{
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return json;
 }
 
 Settings loadSettings(const std::filesystem::path& path)
 {
     Settings settings = defaultSettings();
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s' not found, using defaults",
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "UI config '%s': IJSON is not available, using defaults", path.string().c_str());
+        return settings;
+    }
+
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s' not found or invalid, using defaults",
                              path.string().c_str());
         return settings;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    if (const auto default_theme = root->get<Kabuto::IJSON::TypeValue::STRING>("default_theme"))
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "UI config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
-        return settings;
+        if (!default_theme->getValue().empty())
+        {
+            settings.default_theme = default_theme->getValue();
+        }
     }
 
-    const Json::Value& default_theme = root["default_theme"];
-    if (default_theme.isString() && !default_theme.asString().empty())
-    {
-        settings.default_theme = default_theme.asString();
-    }
-    else if (!default_theme.isNull())
-    {
-        logInvalidConfigField(path, "default_theme");
-    }
-
-    readFontsConfig(root, path, settings.fonts);
-    readThemesConfig(root, path, settings.themes);
-    readFontConfig(root, path, settings.style);
-    readLayoutConfig(root, path, settings.style);
-    readPaletteConfig(root, path, settings.style.palette);
+    readFontsConfig(*root, settings.fonts);
+    readThemesConfig(*root, settings.themes);
+    readFontConfig(*root, settings.style);
+    readLayoutConfig(*root, settings.style);
+    readPaletteConfig(*root, settings.style.palette);
 
     return settings;
 }
@@ -674,10 +658,10 @@ IRenderer* acquireRenderer(const RenderContext& context)
     return context.renderer;
 }
 
-IRendererClip* queryRendererClip()
+Common::IRendererEx1* queryRendererClip()
 {
-    IRendererClip* clip = nullptr;
-    if (ApplicationCore::instance().queryInterface(IID_RENDERER_CLIP, reinterpret_cast<void**>(&clip)) !=
+    Common::IRendererEx1* clip = nullptr;
+    if (ApplicationCore::instance().queryInterface(Common::IID_RENDERER_EX1, reinterpret_cast<void**>(&clip)) !=
         ApplicationCore::Error::SUCCESS)
     {
         return nullptr;
@@ -685,7 +669,7 @@ IRendererClip* queryRendererClip()
     return clip;
 }
 
-IRendererClip* acquireClip(const RenderContext& context)
+Common::IRendererEx1* acquireClip(const RenderContext& context)
 {
     if (context.clip == nullptr)
     {
@@ -2511,8 +2495,13 @@ inline void TextAreaObject::render()
 
     drawPanel(renderer, press_.background(palette.surface, palette), palette.border, bounds);
 
+<<<<<<< HEAD
+    const BoxF            inner = insetBox(bounds, pad);
+    Common::IRendererEx1* clip  = acquireClip(context_);
+=======
     const BoxF     inner = insetBox(bounds, pad);
     IRendererClip* clip  = acquireClip(context_);
+>>>>>>> origin/Release
 
     const IRenderer::Color text_color = enabled_ ? palette.text : palette.border;
     if (!text_.empty())
@@ -3302,7 +3291,7 @@ inline void ScrollViewObject::render()
     const BoxF content = vertical ? makeBox(bounds.topLeft(), Vec2F(bounds.size().x() - sbw, bounds.size().y())) :
                                     makeBox(bounds.topLeft(), Vec2F(bounds.size().x(), bounds.size().y() - sbw));
 
-    IRendererClip* clip = acquireClip(context_);
+    Common::IRendererEx1* clip = acquireClip(context_);
     if (clip)
     {
         clip->pushClip(content);

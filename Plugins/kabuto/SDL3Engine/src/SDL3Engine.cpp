@@ -7,6 +7,7 @@
 #include "Interfaces/Package.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3_gfx/SDL3_gfxPrimitives.h>
@@ -18,7 +19,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <json/json.h>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -74,73 +74,68 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / ENGINE_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+Kabuto::IJSON* queryJSON()
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return json;
 }
 
 EngineConfig loadEngineConfig(const std::filesystem::path& path)
 {
     EngineConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Engine config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Engine config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    const Json::Value& logical_width = root["logical_width"];
-    if (logical_width.isInt() && logical_width.asInt() > 0)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("logical_width"))
     {
-        config.logical_width = logical_width.asInt();
-    }
-    else if (!logical_width.isNull())
-    {
-        logInvalidConfigField(path, "logical_width");
+        if (value->getValue() > 0)
+        {
+            config.logical_width = value->getValue();
+        }
     }
 
-    const Json::Value& logical_height = root["logical_height"];
-    if (logical_height.isInt() && logical_height.asInt() > 0)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("logical_height"))
     {
-        config.logical_height = logical_height.asInt();
-    }
-    else if (!logical_height.isNull())
-    {
-        logInvalidConfigField(path, "logical_height");
+        if (value->getValue() > 0)
+        {
+            config.logical_height = value->getValue();
+        }
     }
 
-    const Json::Value& desktop_usage = root["desktop_usage"];
-    if (desktop_usage.isNumeric() && desktop_usage.asFloat() > 0.0F && desktop_usage.asFloat() <= 1.0F)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::FLOAT>("desktop_usage"))
     {
-        config.desktop_usage = desktop_usage.asFloat();
-    }
-    else if (!desktop_usage.isNull())
-    {
-        logInvalidConfigField(path, "desktop_usage");
+        const float usage = value->getValue();
+        if (usage > 0.0F && usage <= 1.0F)
+        {
+            config.desktop_usage = usage;
+        }
     }
 
-    const Json::Value& text_cache_size = root["text_cache_size"];
-    if (text_cache_size.isUInt())
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("text_cache_size"))
     {
-        config.text_cache_size = text_cache_size.asUInt();
-    }
-    else if (!text_cache_size.isNull())
-    {
-        logInvalidConfigField(path, "text_cache_size");
+        if (value->getValue() >= 0)
+        {
+            config.text_cache_size = static_cast<std::size_t>(value->getValue());
+        }
     }
 
     return config;
@@ -1285,7 +1280,7 @@ void SDL3Engine::renderPixel(const Color& color, const Vec2F& pos)
     }
 }
 
-/* from IVertexRenderer */
+/* from IRendererEx1 */
 
 void SDL3Engine::renderVertex(const Color& color, const Vertex& vertex)
 {
@@ -1611,6 +1606,9 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     if (ApplicationCore::instance().registerInterface(
+<<<<<<< HEAD
+            Common::IID_RENDERER_EX1, static_cast<Common::IRendererEx1*>(&engine)
+=======
             IID_VERTEX_RENDERER, static_cast<Kabuto::IVertexRenderer*>(&engine)
         ) != ApplicationCore::Error::SUCCESS)
     {
@@ -1619,6 +1617,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
     if (ApplicationCore::instance().registerInterface(
             IID_RENDERER_CLIP, static_cast<Kabuto::IRendererClip*>(&engine)
+>>>>>>> origin/Release
         ) != ApplicationCore::Error::SUCCESS)
     {
         return false;

@@ -1,9 +1,9 @@
 #include "include/ShapeFactory.hpp"
 
+#include "Common/IShapeFactory.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/Package.hpp"
-#include "export/IShapeFactory.hpp"
 
 #include <fstream>
 #include <ostream>
@@ -46,7 +46,7 @@ private:
 
 } // namespace
 
-bool CShapeFactory::loadFrom(const std::string& path) const
+bool CShapeFactory::load(const std::string& path) const
 {
     std::ifstream file{path};
     if (!file.is_open())
@@ -111,7 +111,7 @@ bool CShapeFactory::loadFrom(const std::string& path) const
     return true;
 }
 
-bool CShapeFactory::saveTo(const std::string& path) const
+bool CShapeFactory::save(const std::string& path) const
 {
     IDocument*                   document = nullptr;
     const ApplicationCore::Error error =
@@ -169,7 +169,7 @@ bool CShapeFactory::saveTo(const std::string& path) const
     return true;
 }
 
-void CShapeFactory::registry(IDocument::TShape::TypeID type_id, Loader loader, Saver saver)
+void CShapeFactory::add(IDocument::TShape::TypeID type_id, Loader loader, Saver saver)
 {
     if (!loader || !saver)
     {
@@ -212,8 +212,8 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     const ApplicationCore::Error error = core.registerInterface(
-        Kabuto::IID_ISHAPE_FACTORY,
-        static_cast<void*>(static_cast<Kabuto::IShapeFactory*>(&Kabuto::ShapeFactory::CShapeFactory::instance()))
+        Common::IID_SHAPE_FACTORY,
+        static_cast<void*>(static_cast<Common::IShapeFactory*>(&Kabuto::ShapeFactory::CShapeFactory::instance()))
     );
     if (error != ApplicationCore::Error::SUCCESS)
     {
