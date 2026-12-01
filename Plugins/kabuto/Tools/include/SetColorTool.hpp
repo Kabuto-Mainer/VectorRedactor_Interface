@@ -80,12 +80,8 @@ private:
 
 /* ====================== Implementation ====================== */
 
-<<<<<<< HEAD
 inline SetColorTool::SetColorTool(IDocument& document, IHistory& history, Common::IPalette& palette) :
     document_(document), history_(history), palette_(palette)
-=======
-inline SetColorTool::SetColorTool(IDocument& document, IPalette& palette) : document_(document), palette_(palette)
->>>>>>> origin/Release
 {
 }
 
