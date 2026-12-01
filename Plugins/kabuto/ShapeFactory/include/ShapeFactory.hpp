@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Common/IShapeFactory.hpp"
 #include "Interfaces/IDocument.hpp"
-#include "export/IShapeFactory.hpp"
 
 #include <functional>
 #include <istream>
@@ -14,12 +14,12 @@ namespace Kabuto
 namespace ShapeFactory
 {
 
-class CShapeFactory final : public IShapeFactory
+class CShapeFactory final : public Common::IShapeFactory
 {
 public:
-    bool loadFrom(const std::string& path) const override;
-    bool saveTo(const std::string& path) const override;
-    void registry(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) override;
+    bool load(const std::string& path) const override;
+    bool save(const std::string& path) const override;
+    void add(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) override;
 
     static CShapeFactory& instance();
 

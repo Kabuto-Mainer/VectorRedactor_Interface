@@ -7,6 +7,7 @@
       "-fpic",
       "-Iinclude",
       "-I../../../SDK",
+      "-I../../../Plugins/",
       "-I.",
       "-g",
       "-Wall",

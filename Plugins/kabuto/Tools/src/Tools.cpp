@@ -1,6 +1,7 @@
 #include "AddPolygonTool.hpp"
 #include "AddShapeTool.hpp"
 #include "CameraTool.hpp"
+#include "Common/IPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "DeleteShapeTool.hpp"
 #include "EditPolygonTool.hpp"
@@ -9,22 +10,21 @@
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
-#include "Plugins/kabuto/ToolManager/export/IToolManagerPro.hpp"
 #include "SetColorTool.hpp"
 #include "ToolIds.hpp"
 #include "ToolsConfig.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/EllipseShape.hpp"
 #include "export/ICamera.hpp"
-#include "export/IPalette.hpp"
+#include "export/IHistory.hpp"
 #include "export/RectangleShape.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <json/json.h>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -116,38 +116,21 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / TOOLS_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+float readFloat(const Kabuto::IJSON::Value& object, const char* field, float fallback, bool positive_only)
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
-}
-
-float readFloat(const Json::Value& object, const char* field, float fallback, bool positive_only,
-                const std::filesystem::path& path)
-{
-    const Json::Value& value = object[field];
-
-    if (value.isNull())
+    const auto value = object.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
     {
         return fallback;
     }
 
-    if (!value.isNumeric())
+    const float number = value->getValue();
+    if (!std::isfinite(number) || (positive_only && number <= 0.0F))
     {
-        logInvalidConfigField(path, field);
         return fallback;
     }
 
-    constexpr double FLOAT_MAX = static_cast<double>(std::numeric_limits<float>::max());
-
-    const double number = value.asDouble();
-    if (!std::isfinite(number) || number > FLOAT_MAX || number < 0.0 || (positive_only && number <= 0.0))
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return static_cast<float>(number);
+    return number;
 }
 
 int hexDigit(char symbol)
@@ -203,115 +186,81 @@ std::optional<IRenderer::Color> parseColor(std::string_view text)
     return IRenderer::Color{channels[0], channels[1], channels[2], alpha};
 }
 
-IRenderer::Color readColor(const Json::Value& object, const char* field, const IRenderer::Color& fallback,
-                           const std::filesystem::path& path)
+IRenderer::Color readColor(const Kabuto::IJSON::Value& object, const char* field, const IRenderer::Color& fallback)
 {
-    const Json::Value& value = object[field];
-
-    if (value.isNull())
+    const auto value = object.get<Kabuto::IJSON::TypeValue::STRING>(field);
+    if (!value)
     {
         return fallback;
     }
 
-    if (!value.isString())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    const std::optional<IRenderer::Color> color = parseColor(value.asString());
-    if (!color)
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return *color;
+    const std::optional<IRenderer::Color> color = parseColor(value->getValue());
+    return color ? *color : fallback;
 }
 
-const Json::Value* objectField(const Json::Value& root, const char* field, const std::filesystem::path& path)
+std::optional<Kabuto::IJSON::Value> objectField(const Kabuto::IJSON::Value& root, const char* field)
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::OBJECT>(field);
+    if (!value)
     {
-        return nullptr;
+        return std::nullopt;
     }
 
-    if (!value.isObject())
-    {
-        logInvalidConfigField(path, field);
-        return nullptr;
-    }
-
-    return &value;
+    return value->getValue();
 }
 
-void readIcons(const Json::Value& root, const std::filesystem::path& path, ToolsConfig& config)
+void readIcons(const Kabuto::IJSON::Value& root, ToolsConfig& config)
 {
-    const Json::Value& icons = root["icons"];
-
-    if (icons.isNull())
+    const auto icons = root.get<Kabuto::IJSON::TypeValue::OBJECT>("icons");
+    if (!icons)
     {
         return;
     }
 
-    if (!icons.isObject())
-    {
-        logInvalidConfigField(path, "icons");
-        return;
-    }
+    const Kabuto::IJSON::Value object = icons->getValue();
 
-    for (const std::string& key : icons.getMemberNames())
+    for (const std::string& key : object.memberNames())
     {
-        const Json::Value& value = icons[key];
-        if (!value.isString() || value.asString().empty())
+        const auto value = object.get<Kabuto::IJSON::TypeValue::STRING>(key);
+        if (value && !value->getValue().empty())
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s': invalid 'icons.%s', skipped",
-                                 path.string().c_str(), key.c_str());
-            continue;
+            config.icons[key] = value->getValue();
         }
-
-        config.icons[key] = value.asString();
     }
 }
 
-void readToolbar(const Json::Value& root, const std::filesystem::path& path, ToolsConfig& config)
+void readToolbar(const Kabuto::IJSON::Value& root, ToolsConfig& config)
 {
-    const Json::Value& toolbar = root["toolbar"];
-
-    if (toolbar.isNull())
+    const auto toolbar = root.get<Kabuto::IJSON::TypeValue::ARRAY>("toolbar");
+    if (!toolbar)
     {
         return;
     }
 
-    if (!toolbar.isArray())
-    {
-        logInvalidConfigField(path, "toolbar");
-        return;
-    }
+    const Kabuto::IJSON::Value array = toolbar->getValue();
 
     std::vector<std::string> parsed;
-    for (const Json::Value& item : toolbar)
+    for (std::size_t index = 0; index < array.size(); ++index)
     {
-        if (!item.isString() || findTool(item.asString()) == nullptr)
+        const auto item = array[index];
+        if (!item)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                                 "Tools config '%s': invalid 'toolbar' entry, skipped", path.string().c_str());
             continue;
         }
 
-        parsed.push_back(item.asString());
+        const auto text = item->get<Kabuto::IJSON::TypeValue::STRING>();
+        if (!text || findTool(text->getValue()) == nullptr)
+        {
+            continue;
+        }
+
+        parsed.push_back(text->getValue());
     }
 
-    if (parsed.empty())
+    if (!parsed.empty())
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                             "Tools config '%s': 'toolbar' is empty, using defaults", path.string().c_str());
-        return;
+        config.toolbar = std::move(parsed);
     }
-
-    config.toolbar = std::move(parsed);
 }
 
 std::string defaultShapeLabel(const std::string& type)
@@ -319,168 +268,149 @@ std::string defaultShapeLabel(const std::string& type)
     return type == "rectangle" ? "Rectangle" : "Ellipse";
 }
 
-void readShapes(const Json::Value& add_shape, const std::filesystem::path& path, ToolsConfig& config)
+void readShapes(const Kabuto::IJSON::Value& add_shape, ToolsConfig& config)
 {
-    const Json::Value& shapes = add_shape["shapes"];
-
-    if (shapes.isNull())
+    const auto shapes = add_shape.get<Kabuto::IJSON::TypeValue::ARRAY>("shapes");
+    if (!shapes)
     {
         return;
     }
 
-    if (!shapes.isArray())
-    {
-        logInvalidConfigField(path, "add_shape.shapes");
-        return;
-    }
+    const Kabuto::IJSON::Value array = shapes->getValue();
 
     std::vector<ShapeOptionConfig> parsed;
-    for (const Json::Value& item : shapes)
+    for (std::size_t index = 0; index < array.size(); ++index)
     {
-        if (!item.isObject())
+        const auto item = array[index];
+        if (!item)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s': invalid shape entry, skipped",
-                                 path.string().c_str());
             continue;
         }
 
-        const Json::Value& type = item["type"];
-        if (!type.isString() || (type.asString() != "rectangle" && type.asString() != "ellipse"))
+        const auto type = item->get<Kabuto::IJSON::TypeValue::STRING>("type");
+        if (!type || (type->getValue() != "rectangle" && type->getValue() != "ellipse"))
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s': invalid shape type, skipped",
-                                 path.string().c_str());
             continue;
         }
 
         ShapeOptionConfig shape;
-        shape.type  = type.asString();
+        shape.type  = type->getValue();
         shape.label = defaultShapeLabel(shape.type);
         shape.icon  = shape.type;
 
-        const Json::Value& label = item["label"];
-        if (label.isString() && !label.asString().empty())
+        if (const auto label = item->get<Kabuto::IJSON::TypeValue::STRING>("label"))
         {
-            shape.label = label.asString();
-        }
-        else if (!label.isNull())
-        {
-            logInvalidConfigField(path, "add_shape.shapes[].label");
+            if (!label->getValue().empty())
+            {
+                shape.label = label->getValue();
+            }
         }
 
-        const Json::Value& icon = item["icon"];
-        if (icon.isString() && !icon.asString().empty())
+        if (const auto icon = item->get<Kabuto::IJSON::TypeValue::STRING>("icon"))
         {
-            shape.icon = icon.asString();
-        }
-        else if (!icon.isNull())
-        {
-            logInvalidConfigField(path, "add_shape.shapes[].icon");
+            if (!icon->getValue().empty())
+            {
+                shape.icon = icon->getValue();
+            }
         }
 
         parsed.push_back(std::move(shape));
     }
 
-    if (parsed.empty())
+    if (!parsed.empty())
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                             "Tools config '%s': 'add_shape.shapes' is empty, using defaults", path.string().c_str());
-        return;
+        config.shapes = std::move(parsed);
     }
+}
 
-    config.shapes = std::move(parsed);
+Kabuto::IJSON* queryJSON()
+{
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return json;
 }
 
 ToolsConfig loadToolsConfig(const std::filesystem::path& path)
 {
     ToolsConfig config = defaultToolsConfig();
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Tools config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Tools config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Tools config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    const Json::Value& active_tool = root["active_tool"];
-    if (active_tool.isString() && !active_tool.asString().empty())
+    if (const auto active_tool = root->get<Kabuto::IJSON::TypeValue::STRING>("active_tool"))
     {
-        if (findTool(active_tool.asString()) != nullptr)
+        if (findTool(active_tool->getValue()) != nullptr)
         {
-            config.active_tool = active_tool.asString();
-        }
-        else
-        {
-            logInvalidConfigField(path, "active_tool");
+            config.active_tool = active_tool->getValue();
         }
     }
-    else if (!active_tool.isNull())
-    {
-        logInvalidConfigField(path, "active_tool");
-    }
 
-    readIcons(root, path, config);
-    readToolbar(root, path, config);
+    readIcons(*root, config);
+    readToolbar(*root, config);
 
-    if (const Json::Value* add_shape = objectField(root, "add_shape", path))
+    if (const auto add_shape = objectField(*root, "add_shape"))
     {
-        config.add_shape.min_drag_size =
-            readFloat(*add_shape, "min_drag_size", config.add_shape.min_drag_size, false, path);
+        config.add_shape.min_drag_size = readFloat(*add_shape, "min_drag_size", config.add_shape.min_drag_size, false);
         config.add_shape.menu_item_width =
-            readFloat(*add_shape, "menu_item_width", config.add_shape.menu_item_width, true, path);
+            readFloat(*add_shape, "menu_item_width", config.add_shape.menu_item_width, true);
         config.add_shape.menu_item_height =
-            readFloat(*add_shape, "menu_item_height", config.add_shape.menu_item_height, true, path);
-        readShapes(*add_shape, path, config);
+            readFloat(*add_shape, "menu_item_height", config.add_shape.menu_item_height, true);
+        readShapes(*add_shape, config);
     }
 
-    if (const Json::Value* add_polygon = objectField(root, "add_polygon", path))
+    if (const auto add_polygon = objectField(*root, "add_polygon"))
     {
         config.add_polygon.close_distance =
-            readFloat(*add_polygon, "close_distance", config.add_polygon.close_distance, false, path);
+            readFloat(*add_polygon, "close_distance", config.add_polygon.close_distance, false);
         config.add_polygon.duplicate_distance =
-            readFloat(*add_polygon, "duplicate_distance", config.add_polygon.duplicate_distance, false, path);
+            readFloat(*add_polygon, "duplicate_distance", config.add_polygon.duplicate_distance, false);
         config.add_polygon.double_click_distance =
-            readFloat(*add_polygon, "double_click_distance", config.add_polygon.double_click_distance, false, path);
+            readFloat(*add_polygon, "double_click_distance", config.add_polygon.double_click_distance, false);
         config.add_polygon.double_click_seconds =
-            readFloat(*add_polygon, "double_click_seconds", config.add_polygon.double_click_seconds, false, path);
+            readFloat(*add_polygon, "double_click_seconds", config.add_polygon.double_click_seconds, false);
     }
 
-    if (const Json::Value* edit_polygon = objectField(root, "edit_polygon", path))
+    if (const auto edit_polygon = objectField(*root, "edit_polygon"))
     {
         config.edit_polygon.vertex_pick_radius =
-            readFloat(*edit_polygon, "vertex_pick_radius", config.edit_polygon.vertex_pick_radius, false, path);
+            readFloat(*edit_polygon, "vertex_pick_radius", config.edit_polygon.vertex_pick_radius, false);
         config.edit_polygon.edge_pick_radius =
-            readFloat(*edit_polygon, "edge_pick_radius", config.edit_polygon.edge_pick_radius, false, path);
+            readFloat(*edit_polygon, "edge_pick_radius", config.edit_polygon.edge_pick_radius, false);
         config.edit_polygon.double_click_distance =
-            readFloat(*edit_polygon, "double_click_distance", config.edit_polygon.double_click_distance, false, path);
+            readFloat(*edit_polygon, "double_click_distance", config.edit_polygon.double_click_distance, false);
         config.edit_polygon.double_click_seconds =
-            readFloat(*edit_polygon, "double_click_seconds", config.edit_polygon.double_click_seconds, false, path);
+            readFloat(*edit_polygon, "double_click_seconds", config.edit_polygon.double_click_seconds, false);
     }
 
-    if (const Json::Value* camera = objectField(root, "camera", path))
+    if (const auto camera = objectField(*root, "camera"))
     {
-        config.camera.zoom_step = readFloat(*camera, "zoom_step", config.camera.zoom_step, true, path);
-        config.camera.pan_step  = readFloat(*camera, "pan_step", config.camera.pan_step, true, path);
-        config.camera.fast_pan_factor =
-            readFloat(*camera, "fast_pan_factor", config.camera.fast_pan_factor, true, path);
+        config.camera.zoom_step       = readFloat(*camera, "zoom_step", config.camera.zoom_step, true);
+        config.camera.pan_step        = readFloat(*camera, "pan_step", config.camera.pan_step, true);
+        config.camera.fast_pan_factor = readFloat(*camera, "fast_pan_factor", config.camera.fast_pan_factor, true);
     }
 
-    if (const Json::Value* overlay = objectField(root, "overlay", path))
+    if (const auto overlay = objectField(*root, "overlay"))
     {
-        config.overlay.handle_radius  = readFloat(*overlay, "handle_radius", config.overlay.handle_radius, true, path);
-        config.overlay.handle_color   = readColor(*overlay, "handle_color", config.overlay.handle_color, path);
-        config.overlay.selected_color = readColor(*overlay, "selected_color", config.overlay.selected_color, path);
+        config.overlay.handle_radius  = readFloat(*overlay, "handle_radius", config.overlay.handle_radius, true);
+        config.overlay.handle_color   = readColor(*overlay, "handle_color", config.overlay.handle_color);
+        config.overlay.selected_color = readColor(*overlay, "selected_color", config.overlay.selected_color);
     }
 
     return config;
@@ -499,65 +429,14 @@ T* queryInterface(const IID& iid)
 }
 
 /**
- * Keeps a deactivation callback for every tool that owns auxiliary objects.
- * The tool manager only knows the common ATool interface, so the plugin itself
- * maps tool ids to the concrete tools it has created.
+ * Removes every tool registered by this plugin on unload, so no dangling tool
+ * remains in the tool manager after the plugin is gone.
  */
-class ToolDeactivationRegistry final
-{
-public:
-    using Callback = std::function<void()>;
-
-    void remember(IToolManager::ATool::ID tool_id, Callback callback)
-    {
-        callbacks_.insert_or_assign(tool_id, std::move(callback));
-    }
-
-    void forget(IToolManager::ATool::ID tool_id)
-    {
-        callbacks_.erase(tool_id);
-    }
-
-    void deactivate(IToolManager::ATool::ID tool_id) const
-    {
-        const auto found = callbacks_.find(tool_id);
-        if (found != callbacks_.end())
-        {
-            found->second();
-        }
-    }
-
-    void deactivateAll() const
-    {
-        for (const auto& [tool_id, callback] : callbacks_)
-        {
-            callback();
-        }
-    }
-
-    void clear()
-    {
-        callbacks_.clear();
-    }
-
-private:
-    std::unordered_map<IToolManager::ATool::ID, Callback> callbacks_;
-}; // class ToolDeactivationRegistry
-
-ToolDeactivationRegistry& deactivationRegistry()
-{
-    static ToolDeactivationRegistry registry;
-    return registry;
-}
-
 class ToolRegistrationGuard final
 {
 public:
     ~ToolRegistrationGuard()
     {
-        deactivationRegistry().deactivateAll();
-        deactivationRegistry().clear();
-
         IToolManager* manager = queryInterface<IToolManager>(IID_TOOL_MANAGER);
         if (manager == nullptr)
         {
@@ -585,33 +464,6 @@ ToolRegistrationGuard& registrationGuard()
     return guard;
 }
 
-void subscribeToToolSwitches()
-{
-    Kabuto::IToolManagerPro* manager = queryInterface<Kabuto::IToolManagerPro>(Kabuto::IID_TOOL_MANAGER_PRO);
-    if (manager == nullptr)
-    {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                             "Tools can't observe tool switches: IToolManagerPro is not available");
-        return;
-    }
-
-    manager->followSwitchTool(
-        [](Kabuto::IToolManagerPro::ID previous, Kabuto::IToolManagerPro::ID current)
-        {
-            /* NO_TOOL means the previous tool is being removed and has already
-               been destroyed, so only the registration guard may clean it up. */
-            if (current == Kabuto::IToolManagerPro::NO_TOOL)
-            {
-                return;
-            }
-
-            deactivationRegistry().deactivate(previous);
-        }
-    );
-
-    manager->followRemoveTool([](Kabuto::IToolManagerPro::ID tool_id) { deactivationRegistry().forget(tool_id); });
-}
-
 std::optional<IRenderer::TextureID> loadIcon(IRenderer& renderer, const char* path)
 {
     std::optional<IRenderer::TextureID> texture = renderer.loadTexture(path);
@@ -635,9 +487,9 @@ Kabuto::Tools::AddShapeTool::Factory ellipseFactory()
     { return std::make_unique<Kabuto::Shapes::EllipseShape>(size); };
 }
 
-std::unique_ptr<Kabuto::Tools::AddShapeTool> makeAddShapeTool(IDocument& document, Kabuto::IPalette& palette,
-                                                              Kabuto::ICamera& camera, IRenderer& renderer,
-                                                              const ToolsConfig& config)
+std::unique_ptr<Kabuto::Tools::AddShapeTool> makeAddShapeTool(IDocument& document, Kabuto::IHistory& history,
+                                                              Common::IPalette& palette, Kabuto::ICamera& camera,
+                                                              IRenderer& renderer, const ToolsConfig& config)
 {
     std::vector<Kabuto::Tools::AddShapeTool::ShapeOption> options;
     options.reserve(config.shapes.size());
@@ -672,7 +524,7 @@ std::unique_ptr<Kabuto::Tools::AddShapeTool> makeAddShapeTool(IDocument& documen
         options.push_back(Kabuto::Tools::AddShapeTool::ShapeOption{shape.label, icon, factory});
     }
 
-    return std::make_unique<Kabuto::Tools::AddShapeTool>(document, palette, camera, std::move(options),
+    return std::make_unique<Kabuto::Tools::AddShapeTool>(document, history, palette, camera, std::move(options),
                                                          config.add_shape);
 }
 
@@ -682,35 +534,36 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
     IDocument*        document     = queryInterface<IDocument>(IID_IDOCUMENT);
     IToolManager*     tool_manager = queryInterface<IToolManager>(IID_TOOL_MANAGER);
-    Kabuto::IPalette* palette      = queryInterface<Kabuto::IPalette>(Kabuto::IID_PALETTE);
+    Common::IPalette* palette      = queryInterface<Common::IPalette>(Common::IID_PALETTE);
     Kabuto::ICamera*  camera       = queryInterface<Kabuto::ICamera>(Kabuto::IID_ICAMERA);
     IToolBar*         tool_bar     = queryInterface<IToolBar>(IID_TOOL_BAR);
     IRenderer*        renderer     = queryInterface<IRenderer>(IID_RENDERER);
+    Kabuto::IHistory* history      = queryInterface<Kabuto::IHistory>(Kabuto::IID_HISTORY);
 
     if (document == nullptr ||
         tool_manager == nullptr ||
         palette == nullptr ||
         camera == nullptr ||
         tool_bar == nullptr ||
-        renderer == nullptr)
+        renderer == nullptr ||
+        history == nullptr)
     {
         ApplicationCore::log(
             ApplicationCore::LogLevel::CRITICAL,
-            "Tools can't find the document, the tool manager, the palette, the camera, the tool bar or the renderer"
+            "Tools can't find the document, the tool manager, the palette, the camera, the tool bar, the renderer or "
+            "the history"
         );
         return false;
     }
 
-    /* The registration guard deactivates the tools on unload, so its registry
-       has to be constructed first and therefore destroyed last. */
-    (void)deactivationRegistry();
-    subscribeToToolSwitches();
+    /* Seed the history with the initial (empty) document state, so the first
+       user action can be undone back to a clean document. */
+    history->commit();
 
     const ToolsConfig config = loadToolsConfig(configFilePath());
 
     std::unique_ptr<Kabuto::Tools::AddShapeTool> add_shape =
-        makeAddShapeTool(*document, *palette, *camera, *renderer, config);
-    Kabuto::Tools::AddShapeTool* add_shape_tool = add_shape.get();
+        makeAddShapeTool(*document, *history, *palette, *camera, *renderer, config);
 
     if (tool_manager->addTool(std::move(add_shape)) != IToolManager::Error::SUCCESS)
     {
@@ -718,34 +571,26 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
     registrationGuard().remember(Kabuto::Tools::ADD_SHAPE_TOOL_ID);
-    deactivationRegistry().remember(Kabuto::Tools::ADD_SHAPE_TOOL_ID,
-                                    [add_shape_tool] { add_shape_tool->deactivate(); });
 
     auto add_polygon =
-        std::make_unique<Kabuto::Tools::AddPolygonTool>(*document, *palette, *camera, config.add_polygon);
-    Kabuto::Tools::AddPolygonTool* add_polygon_tool = add_polygon.get();
+        std::make_unique<Kabuto::Tools::AddPolygonTool>(*document, *history, *palette, *camera, config.add_polygon);
     if (tool_manager->addTool(std::move(add_polygon)) != IToolManager::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Tools can't register the add polygon tool");
         return false;
     }
     registrationGuard().remember(Kabuto::Tools::ADD_POLYGON_TOOL_ID);
-    deactivationRegistry().remember(Kabuto::Tools::ADD_POLYGON_TOOL_ID,
-                                    [add_polygon_tool] { add_polygon_tool->deactivate(); });
 
     auto edit_polygon =
-        std::make_unique<Kabuto::Tools::EditPolygonTool>(*document, config.edit_polygon, config.overlay);
-    Kabuto::Tools::EditPolygonTool* edit_polygon_tool = edit_polygon.get();
+        std::make_unique<Kabuto::Tools::EditPolygonTool>(*document, *history, config.edit_polygon, config.overlay);
     if (tool_manager->addTool(std::move(edit_polygon)) != IToolManager::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Tools can't register the edit polygon tool");
         return false;
     }
     registrationGuard().remember(Kabuto::Tools::EDIT_POLYGON_TOOL_ID);
-    deactivationRegistry().remember(Kabuto::Tools::EDIT_POLYGON_TOOL_ID,
-                                    [edit_polygon_tool] { edit_polygon_tool->deactivate(); });
 
-    auto delete_shape = std::make_unique<Kabuto::Tools::DeleteShapeTool>(*document);
+    auto delete_shape = std::make_unique<Kabuto::Tools::DeleteShapeTool>(*document, *history);
     if (tool_manager->addTool(std::move(delete_shape)) != IToolManager::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Tools can't register the delete shape tool");
@@ -753,7 +598,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
     registrationGuard().remember(Kabuto::Tools::DELETE_SHAPE_TOOL_ID);
 
-    auto set_color = std::make_unique<Kabuto::Tools::SetColorTool>(*document, *palette);
+    auto set_color = std::make_unique<Kabuto::Tools::SetColorTool>(*document, *history, *palette);
     if (tool_manager->addTool(std::move(set_color)) != IToolManager::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Tools can't register the set color tool");
@@ -761,16 +606,13 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
     registrationGuard().remember(Kabuto::Tools::SET_COLOR_TOOL_ID);
 
-    auto                       camera_tool     = std::make_unique<Kabuto::Tools::CameraTool>(*camera, config.camera);
-    Kabuto::Tools::CameraTool* camera_tool_raw = camera_tool.get();
+    auto camera_tool = std::make_unique<Kabuto::Tools::CameraTool>(*camera, config.camera);
     if (tool_manager->addTool(std::move(camera_tool)) != IToolManager::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Tools can't register the camera tool");
         return false;
     }
     registrationGuard().remember(Kabuto::Tools::CAMERA_TOOL_ID);
-    deactivationRegistry().remember(Kabuto::Tools::CAMERA_TOOL_ID,
-                                    [camera_tool_raw] { camera_tool_raw->deactivate(); });
 
     for (const std::string& key : config.toolbar)
     {

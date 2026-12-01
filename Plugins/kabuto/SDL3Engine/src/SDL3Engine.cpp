@@ -7,6 +7,7 @@
 #include "Interfaces/Package.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3_gfx/SDL3_gfxPrimitives.h>
@@ -18,7 +19,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <json/json.h>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -37,11 +37,11 @@ namespace
 
 constexpr const char* ENGINE_CONFIG_FILENAME = "SDL3Engine.json";
 
-constexpr int   FONT_PROBE_SIZE     = 16;
-constexpr int   ELLIPSE_SEGMENTS    = 72;
-constexpr float VECTOR_ARROW_LENGTH = 10.0F;
-constexpr float VECTOR_ARROW_ANGLE  = 25.0F * std::numbers::pi_v<float> / 180.0F;
-constexpr float RAD_TO_DEG          = 180.0F / std::numbers::pi_v<float>;
+constexpr int   FONT_PROBE_SIZE              = 16;
+constexpr int   ELLIPSE_SEGMENTS             = 72;
+constexpr float VECTOR_ARROW_LENGTH          = 10.0F;
+constexpr float VECTOR_ARROW_ANGLE           = 25.0F * std::numbers::pi_v<float> / 180.0F;
+constexpr float RAD_TO_DEG                   = 180.0F / std::numbers::pi_v<float>;
 constexpr float MAX_ELLIPSE_PRIMITIVE_RADIUS = 512.0F;
 
 void logSdlError(const char* what)
@@ -74,73 +74,68 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / ENGINE_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+Kabuto::IJSON* queryJSON()
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
+    {
+        return nullptr;
+    }
+    return json;
 }
 
 EngineConfig loadEngineConfig(const std::filesystem::path& path)
 {
     EngineConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Engine config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Engine config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Engine config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    const Json::Value& logical_width = root["logical_width"];
-    if (logical_width.isInt() && logical_width.asInt() > 0)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("logical_width"))
     {
-        config.logical_width = logical_width.asInt();
-    }
-    else if (!logical_width.isNull())
-    {
-        logInvalidConfigField(path, "logical_width");
+        if (value->getValue() > 0)
+        {
+            config.logical_width = value->getValue();
+        }
     }
 
-    const Json::Value& logical_height = root["logical_height"];
-    if (logical_height.isInt() && logical_height.asInt() > 0)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("logical_height"))
     {
-        config.logical_height = logical_height.asInt();
-    }
-    else if (!logical_height.isNull())
-    {
-        logInvalidConfigField(path, "logical_height");
+        if (value->getValue() > 0)
+        {
+            config.logical_height = value->getValue();
+        }
     }
 
-    const Json::Value& desktop_usage = root["desktop_usage"];
-    if (desktop_usage.isNumeric() && desktop_usage.asFloat() > 0.0F && desktop_usage.asFloat() <= 1.0F)
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::FLOAT>("desktop_usage"))
     {
-        config.desktop_usage = desktop_usage.asFloat();
-    }
-    else if (!desktop_usage.isNull())
-    {
-        logInvalidConfigField(path, "desktop_usage");
+        const float usage = value->getValue();
+        if (usage > 0.0F && usage <= 1.0F)
+        {
+            config.desktop_usage = usage;
+        }
     }
 
-    const Json::Value& text_cache_size = root["text_cache_size"];
-    if (text_cache_size.isUInt())
+    if (const auto value = root->get<Kabuto::IJSON::TypeValue::INT>("text_cache_size"))
     {
-        config.text_cache_size = text_cache_size.asUInt();
-    }
-    else if (!text_cache_size.isNull())
-    {
-        logInvalidConfigField(path, "text_cache_size");
+        if (value->getValue() >= 0)
+        {
+            config.text_cache_size = static_cast<std::size_t>(value->getValue());
+        }
     }
 
     return config;
@@ -981,7 +976,7 @@ void SDL3Engine::drawPolygon(const std::vector<Vec2F>& points, const Color& colo
         ys.push_back(point.y());
     }
 
-    const auto count = static_cast<int>(points.size());
+    const auto                 count = static_cast<int>(points.size());
     const RenderBlendModeGuard restore_blend_mode(renderer_);
     const bool ok = filled ?
                         filledPolygonRGBA(renderer_, xs.data(), ys.data(), count, color.r, color.g, color.b, color.a) :
@@ -1020,10 +1015,7 @@ std::size_t SDL3Engine::TextCacheKeyHash::operator()(const TextCacheKey& key) co
 {
     std::size_t seed = 0;
 
-    const auto mix = [&seed](std::size_t value)
-    {
-        seed ^= value + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
-    };
+    const auto mix = [&seed](std::size_t value) { seed ^= value + 0x9E'37'79'B9U + (seed << 6U) + (seed >> 2U); };
 
     mix(std::hash<FontID>{}(key.font));
     mix(static_cast<std::size_t>(key.font_size));
@@ -1202,12 +1194,12 @@ void SDL3Engine::renderEllipse(const Color& color, const BoxF& box, float angle)
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!filledEllipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b,
@@ -1226,12 +1218,12 @@ void SDL3Engine::renderEllipseLines(const Color& color, const BoxF& box, float a
     assert(renderer_);
 
     const Vec2F radius = box.size() / 2.0F;
-    const bool  fits_primitive = radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS &&
-                                radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
+    const bool  fits_primitive =
+        radius.x() <= MAX_ELLIPSE_PRIMITIVE_RADIUS && radius.y() <= MAX_ELLIPSE_PRIMITIVE_RADIUS;
 
     if (angle == 0.0F && fits_primitive)
     {
-        const Vec2F center = box.center();
+        const Vec2F                center = box.center();
         const RenderBlendModeGuard restore_blend_mode(renderer_);
 
         if (!ellipseRGBA(renderer_, center.x(), center.y(), radius.x(), radius.y(), color.r, color.g, color.b, color.a))
@@ -1288,7 +1280,7 @@ void SDL3Engine::renderPixel(const Color& color, const Vec2F& pos)
     }
 }
 
-/* from IVertexRenderer */
+/* from IRendererEx1 */
 
 void SDL3Engine::renderVertex(const Color& color, const Vertex& vertex)
 {
@@ -1400,8 +1392,10 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         return;
     }
 
-    const TextCacheKey key{format.font, format.font_size, text, color, format.h_align,
-                           format.overflow_action, format.line_spacing, format.wrap, max_width, max_height};
+    const TextCacheKey key{
+        format.font,         format.font_size, text,      color,     format.h_align, format.overflow_action,
+        format.line_spacing, format.wrap,      max_width, max_height
+    };
 
     SDL_Texture* texture = nullptr;
     int          block_w = 0;
@@ -1611,16 +1605,9 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    if (ApplicationCore::instance().registerInterface(IID_VERTEX_RENDERER,
-                                                      static_cast<Kabuto::IVertexRenderer*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
-    {
-        return false;
-    }
-
-    if (ApplicationCore::instance().registerInterface(IID_RENDERER_CLIP,
-                                                      static_cast<Kabuto::IRendererClip*>(&engine)) !=
-        ApplicationCore::Error::SUCCESS)
+    if (ApplicationCore::instance().registerInterface(
+            Common::IID_RENDERER_EX1, static_cast<Common::IRendererEx1*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
     {
         return false;
     }

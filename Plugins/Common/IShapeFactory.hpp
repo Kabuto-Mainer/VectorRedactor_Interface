@@ -18,8 +18,8 @@ public:
     using Loader = std::function<std::unique_ptr<IDocument::TShape>(std::istream&)>;
     using Saver  = std::function<void(IDocument::TShape&, std::ostream&)>;
 
-    virtual bool load(const std::string& path) const                                     = 0;
-    virtual bool save(const std::string& path) const                                     = 0;
+    virtual bool load(const std::string& path) const                                = 0;
+    virtual bool save(const std::string& path) const                                = 0;
     virtual void add(IDocument::TShape::TypeID type_id, Loader loader, Saver saver) = 0;
 }; // class IShapeFactory
 

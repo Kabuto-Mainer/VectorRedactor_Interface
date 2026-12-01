@@ -1,16 +1,16 @@
+#include "Common/IShapeFactory.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
-#include "kabuto/ShapeFactory/export/IShapeFactory.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 #include "kabuto/UIFW/export/IUIFramework.hpp"
 
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <json/json.h>
 #include <limits>
 #include <memory>
 #include <string>
@@ -67,69 +67,60 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / MAIN_MENU_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+float readFloat(const Kabuto::IJSON::Value& root, const char* field, float fallback, bool positive_only)
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "MainMenu config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
+    const auto value = root.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
+    {
+        return fallback;
+    }
+
+    const float number = value->getValue();
+    if (!std::isfinite(number) || (positive_only && number <= 0.0F))
+    {
+        return fallback;
+    }
+
+    return number;
 }
 
-float readFloat(const Json::Value& root, const char* field, float fallback, bool positive_only,
-                const std::filesystem::path& path)
+Kabuto::IJSON* queryJSON()
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
     {
-        return fallback;
+        return nullptr;
     }
-
-    if (!value.isNumeric())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    constexpr double FLOAT_MAX = static_cast<double>(std::numeric_limits<float>::max());
-
-    const double number = value.asDouble();
-    if (!std::isfinite(number) || number > FLOAT_MAX || number < -FLOAT_MAX || (positive_only && number <= 0.0))
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return static_cast<float>(number);
+    return json;
 }
 
 MainMenuConfig loadMainMenuConfig(const std::filesystem::path& path)
 {
     MainMenuConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "MainMenu config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "MainMenu config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "MainMenu config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "MainMenu config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    config.left          = readFloat(root, "left", config.left, false, path);
-    config.top           = readFloat(root, "top", config.top, false, path);
-    config.width         = readFloat(root, "width", config.width, true, path);
-    config.height        = readFloat(root, "height", config.height, true, path);
-    config.button_width  = readFloat(root, "button_width", config.button_width, true, path);
-    config.button_height = readFloat(root, "button_height", config.button_height, true, path);
+    config.left          = readFloat(*root, "left", config.left, false);
+    config.top           = readFloat(*root, "top", config.top, false);
+    config.width         = readFloat(*root, "width", config.width, true);
+    config.height        = readFloat(*root, "height", config.height, true);
+    config.button_width  = readFloat(*root, "button_width", config.button_width, true);
+    config.button_height = readFloat(*root, "button_height", config.button_height, true);
 
     return config;
 }
@@ -152,12 +143,12 @@ std::unique_ptr<IUIFramework::ButtonPool> createMainMenu(IUIFramework& framework
     return pool;
 }
 
-void add(IUIFramework& framework, IUIFramework::ButtonPool& pool, IShapeFactory& shape_factory,
+void add(IUIFramework& framework, IUIFramework::ButtonPool& pool, Common::IShapeFactory& shape_factory,
          const MainMenuConfig& config)
 {
     IUIFramework::ButtonDescription load;
     load.text = "LOAD";
-    load.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.loadFrom("example.json"); });
+    load.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.load("example.shapes"); });
     load.box = BoxF(0, 0, config.button_width, config.button_height);
 
     std::unique_ptr<IUIFramework::Button> load_b = framework.create(load);
@@ -170,7 +161,7 @@ void add(IUIFramework& framework, IUIFramework::ButtonPool& pool, IShapeFactory&
 
     IUIFramework::ButtonDescription save;
     save.text = "SAVE";
-    save.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.saveTo("example.json"); });
+    save.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.save("example.shapes"); });
     save.box = BoxF(0, 0, config.button_width, config.button_height);
 
     std::unique_ptr<IUIFramework::Button> save_b = framework.create(save);
@@ -196,7 +187,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     IRenderer*            renderer  = queryInterface<IRenderer>(IID_RENDERER);
     IDesktop*             desktop   = queryInterface<IDesktop>(IID_DESKTOP);
 
-    Kabuto::IShapeFactory* shape_factory = queryInterface<Kabuto::IShapeFactory>(Kabuto::IID_ISHAPE_FACTORY);
+    Common::IShapeFactory* shape_factory = queryInterface<Common::IShapeFactory>(Common::IID_SHAPE_FACTORY);
 
     if (framework == nullptr || renderer == nullptr || desktop == nullptr || shape_factory == nullptr)
     {

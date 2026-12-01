@@ -9,6 +9,7 @@
 #include "ToolsConfig.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
+#include "export/IHistory.hpp"
 #include "export/PolygonComponent.hpp"
 
 #include <algorithm>
@@ -41,7 +42,7 @@ class EditPolygonTool final : public IToolManager::ATool
 public:
     static constexpr IToolManager::ATool::ID ID = 1'325;
 
-    explicit EditPolygonTool(IDocument& document, EditPolygonSettings settings = {},
+    explicit EditPolygonTool(IDocument& document, IHistory& history, EditPolygonSettings settings = {},
                              OverlaySettings overlay_settings = {});
     ~EditPolygonTool() override = default;
 
@@ -52,12 +53,13 @@ public:
 
     IToolManager::ATool::ID id() const override;
     bool                    processEvent(const IInputPump::Event& event) override;
+    void                    enable() override;
     /**
      * Cancels an unfinished vertex drag and removes the vertex handle overlay
-     * from the object tree. Called by the plugin when another tool becomes
-     * active.
+     * from the object tree. Called by the tool manager when another tool
+     * becomes active.
      */
-    void deactivate();
+    void disable() override;
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -89,6 +91,7 @@ private:
     bool deleteSelectedVertex();
 
     IDocument&          document_;
+    IHistory&           history_;
     EditPolygonSettings settings_;
     OverlaySettings     overlay_settings_;
 
@@ -104,9 +107,9 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline EditPolygonTool::EditPolygonTool(IDocument& document, EditPolygonSettings settings,
+inline EditPolygonTool::EditPolygonTool(IDocument& document, IHistory& history, EditPolygonSettings settings,
                                         OverlaySettings overlay_settings) :
-    document_(document), settings_(settings), overlay_settings_(overlay_settings)
+    document_(document), history_(history), settings_(settings), overlay_settings_(overlay_settings)
 {
 }
 
@@ -115,7 +118,11 @@ inline IToolManager::ATool::ID EditPolygonTool::id() const
     return ID;
 }
 
-inline void EditPolygonTool::deactivate()
+inline void EditPolygonTool::enable()
+{
+}
+
+inline void EditPolygonTool::disable()
 {
     if (dragged_vertex_.has_value())
     {
@@ -300,6 +307,8 @@ inline bool EditPolygonTool::release(const Vec2F& global_pos)
 
     move(global_pos);
     dragged_vertex_.reset();
+
+    history_.commit();
 
     return true;
 }
@@ -551,6 +560,8 @@ inline bool EditPolygonTool::insertVertex(IDocument::TShape& shape, Shapes::Poly
 
     selected_vertex_ = best_after + 1;
 
+    history_.commit();
+
     return true;
 }
 
@@ -601,6 +612,8 @@ inline bool EditPolygonTool::deleteSelectedVertex()
 
     selected_vertex_.reset();
     refreshOverlay();
+
+    history_.commit();
 
     return true;
 }

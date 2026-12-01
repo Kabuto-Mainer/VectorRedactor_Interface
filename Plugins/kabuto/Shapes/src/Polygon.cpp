@@ -1,8 +1,9 @@
+#include "export/Polygon.hpp"
+
+#include "Common/IShapeFactory.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/Package.hpp"
-#include "Plugins/kabuto/ShapeFactory/export/IShapeFactory.hpp"
 #include "export/EllipseShape.hpp"
-#include "export/Polygon.hpp"
 #include "export/RectangleShape.hpp"
 
 #include <memory>
@@ -24,19 +25,17 @@ T* queryInterface(IID iid)
 }
 
 template<typename Shape>
-void registerShape(Kabuto::IShapeFactory& factory, IDocument::TShape::TypeID type_id)
+void registerShape(Common::IShapeFactory& factory, IDocument::TShape::TypeID type_id)
 {
-    factory.registry(
-        type_id, &Shape::loadFrom,
-        [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); }
-    );
+    factory.add(type_id, &Shape::loadFrom,
+                [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); });
 }
 
 } // namespace
 
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
-    Kabuto::IShapeFactory* factory = queryInterface<Kabuto::IShapeFactory>(Kabuto::IID_ISHAPE_FACTORY);
+    Common::IShapeFactory* factory = queryInterface<Common::IShapeFactory>(Common::IID_SHAPE_FACTORY);
     if (factory == nullptr)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Shapes can't find the shape factory");

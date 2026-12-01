@@ -9,6 +9,7 @@
       "-Wall",
       "-Wextra",
       "-I../../../SDK",
+      "-I../../../Plugins/",
       "-I.",
       "-o",
       "libkabuto_SDL3Engine.so",

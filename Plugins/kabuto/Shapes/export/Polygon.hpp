@@ -1,10 +1,10 @@
 #pragma once
 
+#include "Common/IRendererEx1.hpp"
 #include "Components.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
-#include "Plugins/kabuto/SDL3Engine/export/VertexRenderer.hpp"
 #include "PolygonComponent.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Matrix3F.hpp"
@@ -41,10 +41,10 @@ public:
     static std::unique_ptr<IDocument::TShape> loadFrom(std::istream& stream);
     void                                      saveTo(std::ostream& stream) const;
 
-    IDocument::TShape::Error queryComponent(IDocument::AShapeComponent::ID coid,
+    IDocument::TShape::Error queryComponent(IDocument::AShapeComponent::ID     coid,
                                             IDocument::AShapeComponent const** component) const override;
     IDocument::TShape::Error queryComponent(IDocument::AShapeComponent::ID coid,
-                                            IDocument::AShapeComponent** component) override;
+                                            IDocument::AShapeComponent**   component) override;
 
     bool                      hitTest(Vec2F const& pos) const override;
     BoxF                      axesAlignedBoundingBox() const override;
@@ -69,15 +69,15 @@ inline std::unique_ptr<IDocument::TShape> PolygonShape::loadFrom(std::istream& s
     constexpr std::size_t MAX_POINTS = 1'000'000;
     constexpr std::size_t MIN_POINTS = 3;
 
-    float scaling_x{};
-    float scaling_y{};
-    float rotation{};
-    float translation_x{};
-    float translation_y{};
-    int   red{};
-    int   green{};
-    int   blue{};
-    int   alpha{};
+    float       scaling_x{};
+    float       scaling_y{};
+    float       rotation{};
+    float       translation_x{};
+    float       translation_y{};
+    int         red{};
+    int         green{};
+    int         blue{};
+    int         alpha{};
     std::size_t point_count{};
 
     if (!(stream >>
@@ -209,9 +209,9 @@ inline bool PolygonShape::processEvent(IInputPump::Event const& /*event*/)
 
 inline void PolygonShape::render()
 {
-    IVertexRenderer* renderer{};
+    Common::IRendererEx1*        renderer{};
     const ApplicationCore::Error error =
-        ApplicationCore::instance().queryInterface(IID_VERTEX_RENDERER, reinterpret_cast<void**>(&renderer));
+        ApplicationCore::instance().queryInterface(Common::IID_RENDERER_EX1, reinterpret_cast<void**>(&renderer));
 
     if (error != ApplicationCore::Error::SUCCESS || renderer == nullptr)
     {
@@ -221,19 +221,16 @@ inline void PolygonShape::render()
 
     for (auto const& triangle : vertex())
     {
-        renderer->renderVertex(color(),
-                               IVertexRenderer::Vertex{
-                                   mapLocalToGlobal(triangle.x0),
-                                   mapLocalToGlobal(triangle.x1),
-                                   mapLocalToGlobal(triangle.x2)
-        });
+        renderer->renderVertex(color(), Common::IRendererEx1::Vertex{mapLocalToGlobal(triangle.x0),
+                                                                     mapLocalToGlobal(triangle.x1),
+                                                                     mapLocalToGlobal(triangle.x2)});
     }
 
     assert(children().empty());
 }
 
 inline IDocument::TShape::Error PolygonShape::queryComponent(IDocument::AShapeComponent::ID coid,
-                                                             IDocument::AShapeComponent**       component)
+                                                             IDocument::AShapeComponent**   component)
 {
     if (component == nullptr)
     {

@@ -64,12 +64,12 @@ public:
 
     virtual ~IUIFramework() = default;
 
-    virtual std::unique_ptr<Button>       create(ButtonDescription& description)               = 0;
-    virtual std::unique_ptr<Switcher>     create(SwitcherDescription& description)             = 0;
-    virtual std::unique_ptr<ContextMenu>  create(ContextMenuDescription& description)          = 0;
-    virtual std::unique_ptr<ButtonPool>   create(ButtonPoolDescription& description)           = 0;
-    virtual std::unique_ptr<SwitcherPool> create(SwitcherPoolDescription& description)         = 0;
-    virtual std::unique_ptr<WindowMenu>   create(WindowMenuDescription& description)           = 0;
+    virtual std::unique_ptr<Button>       create(ButtonDescription& description)       = 0;
+    virtual std::unique_ptr<Switcher>     create(SwitcherDescription& description)     = 0;
+    virtual std::unique_ptr<ContextMenu>  create(ContextMenuDescription& description)  = 0;
+    virtual std::unique_ptr<ButtonPool>   create(ButtonPoolDescription& description)   = 0;
+    virtual std::unique_ptr<SwitcherPool> create(SwitcherPoolDescription& description) = 0;
+    virtual std::unique_ptr<WindowMenu>   create(WindowMenuDescription& description)   = 0;
 
     virtual std::unique_ptr<Label>       create(LabelDescription& description)       = 0;
     virtual std::unique_ptr<TextField>   create(TextFieldDescription& description)   = 0;
@@ -153,19 +153,19 @@ public:
 class IUIFramework::TextField : public TWidget
 {
 public:
-    virtual const std::string& text() const       = 0;
+    virtual const std::string& text() const                     = 0;
     virtual void               setText(const std::string& text) = 0;
-    virtual void               setEnabled(bool enabled)          = 0;
-    virtual bool               isEnabled() const                 = 0;
+    virtual void               setEnabled(bool enabled)         = 0;
+    virtual bool               isEnabled() const                = 0;
 }; // class TextField
 
 class IUIFramework::TextArea : public TWidget
 {
 public:
-    virtual const std::string& text() const       = 0;
+    virtual const std::string& text() const                     = 0;
     virtual void               setText(const std::string& text) = 0;
-    virtual void               setEnabled(bool enabled)          = 0;
-    virtual bool               isEnabled() const                 = 0;
+    virtual void               setEnabled(bool enabled)         = 0;
+    virtual bool               isEnabled() const                = 0;
 }; // class TextArea
 
 class IUIFramework::ScrollView : public TWidget
@@ -177,18 +177,18 @@ public:
 class IUIFramework::ScrollBar : public TWidget
 {
 public:
-    virtual float value() const                  = 0;
-    virtual void  setValue(float value)          = 0;
-    virtual void  setVisibleRange(float range)   = 0;
-    virtual void  setEnabled(bool enabled)       = 0;
-    virtual bool  isEnabled() const              = 0;
+    virtual float value() const                = 0;
+    virtual void  setValue(float value)        = 0;
+    virtual void  setVisibleRange(float range) = 0;
+    virtual void  setEnabled(bool enabled)     = 0;
+    virtual bool  isEnabled() const            = 0;
 }; // class ScrollBar
 
 class IUIFramework::Slider : public TWidget
 {
 public:
-    virtual float value() const         = 0;
-    virtual void  setValue(float value) = 0;
+    virtual float value() const            = 0;
+    virtual void  setValue(float value)    = 0;
     virtual void  setEnabled(bool enabled) = 0;
     virtual bool  isEnabled() const        = 0;
 }; // class Slider
@@ -271,21 +271,21 @@ struct IUIFramework::LabelDescription
 
 struct IUIFramework::TextFieldDescription
 {
-    BoxF        box;
-    std::string text;
-    std::string placeholder;
-    Role        role = Role::DEFAULT;
-    std::size_t max_length = 0; // 0 — без ограничения
+    BoxF                                    box;
+    std::string                             text;
+    std::string                             placeholder;
+    Role                                    role       = Role::DEFAULT;
+    std::size_t                             max_length = 0; // 0 — без ограничения
     std::function<void(const std::string&)> on_change;
     std::function<void(const std::string&)> on_submit;
 }; // struct TextFieldDescription
 
 struct IUIFramework::TextAreaDescription
 {
-    BoxF        box;
-    std::string text;
-    std::string placeholder;
-    Role        role = Role::DEFAULT;
+    BoxF                                    box;
+    std::string                             text;
+    std::string                             placeholder;
+    Role                                    role = Role::DEFAULT;
     std::function<void(const std::string&)> on_change;
 }; // struct TextAreaDescription
 
@@ -298,28 +298,28 @@ struct IUIFramework::ScrollViewDescription
 
 struct IUIFramework::ScrollBarDescription
 {
-    BoxF      box;
-    Direction direction     = Direction::VERTICAL;
-    float     value         = 0.0F;
-    float     visible_range = 1.0F;
-    Role      role          = Role::DEFAULT;
+    BoxF                       box;
+    Direction                  direction     = Direction::VERTICAL;
+    float                      value         = 0.0F;
+    float                      visible_range = 1.0F;
+    Role                       role          = Role::DEFAULT;
     std::function<void(float)> on_change;
 }; // struct ScrollBarDescription
 
 struct IUIFramework::SliderDescription
 {
-    BoxF  box;
-    float value = 0.0F;
-    Role  role  = Role::DEFAULT;
+    BoxF                       box;
+    float                      value = 0.0F;
+    Role                       role  = Role::DEFAULT;
     std::function<void(float)> on_change;
 }; // struct SliderDescription
 
 struct IUIFramework::CheckboxDescription
 {
-    BoxF        box;
-    bool        checked = false;
-    std::string label;
-    Role        role = Role::DEFAULT;
+    BoxF                      box;
+    bool                      checked = false;
+    std::string               label;
+    Role                      role = Role::DEFAULT;
     std::function<void(bool)> on_toggle;
 }; // struct CheckboxDescription
 

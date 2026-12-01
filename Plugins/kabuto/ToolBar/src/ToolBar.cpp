@@ -6,12 +6,12 @@
 #include "Interfaces/IToolManager.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <json/json.h>
 #include <limits>
 #include <memory>
 #include <string>
@@ -52,91 +52,74 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / TOOL_BAR_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+float readFloat(const Kabuto::IJSON::Value& root, const char* field, float fallback, bool positive_only)
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "ToolBar config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
+    const auto value = root.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
+    {
+        return fallback;
+    }
+
+    const float number = value->getValue();
+    if (!std::isfinite(number) || (positive_only && number <= 0.0F))
+    {
+        return fallback;
+    }
+
+    return number;
 }
 
-float readFloat(const Json::Value& root, const char* field, float fallback, bool positive_only,
-                const std::filesystem::path& path)
+std::string readString(const Kabuto::IJSON::Value& root, const char* field, const std::string& fallback)
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::STRING>(field);
+    if (!value || value->getValue().empty())
     {
         return fallback;
     }
 
-    if (!value.isNumeric())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    constexpr double FLOAT_MAX = static_cast<double>(std::numeric_limits<float>::max());
-
-    const double number = value.asDouble();
-    if (!std::isfinite(number) || number > FLOAT_MAX || number < -FLOAT_MAX || (positive_only && number <= 0.0))
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return static_cast<float>(number);
+    return value->getValue();
 }
 
-std::string readString(const Json::Value& root, const char* field, const std::string& fallback,
-                       const std::filesystem::path& path)
+Kabuto::IJSON* queryJSON()
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
     {
-        return fallback;
+        return nullptr;
     }
-
-    if (!value.isString() || value.asString().empty())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return value.asString();
+    return json;
 }
 
 ToolBarConfig loadToolBarConfig(const std::filesystem::path& path)
 {
     ToolBarConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "ToolBar config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "ToolBar config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "ToolBar config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "ToolBar config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    config.left          = readFloat(root, "left", config.left, false, path);
-    config.top           = readFloat(root, "top", config.top, false, path);
-    config.width         = readFloat(root, "width", config.width, true, path);
-    config.height        = readFloat(root, "height", config.height, true, path);
-    config.header_height = readFloat(root, "header_height", config.header_height, true, path);
-    config.padding       = readFloat(root, "padding", config.padding, true, path);
-    config.row_height    = readFloat(root, "row_height", config.row_height, true, path);
-    config.icon_size     = readFloat(root, "icon_size", config.icon_size, true, path);
-    config.label         = readString(root, "label", config.label, path);
+    config.left          = readFloat(*root, "left", config.left, false);
+    config.top           = readFloat(*root, "top", config.top, false);
+    config.width         = readFloat(*root, "width", config.width, true);
+    config.height        = readFloat(*root, "height", config.height, true);
+    config.header_height = readFloat(*root, "header_height", config.header_height, true);
+    config.padding       = readFloat(*root, "padding", config.padding, true);
+    config.row_height    = readFloat(*root, "row_height", config.row_height, true);
+    config.icon_size     = readFloat(*root, "icon_size", config.icon_size, true);
+    config.label         = readString(*root, "label", config.label);
 
     return config;
 }
