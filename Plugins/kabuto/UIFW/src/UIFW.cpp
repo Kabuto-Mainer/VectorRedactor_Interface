@@ -492,11 +492,7 @@ void readLayoutConfig(const Kabuto::IJSON::Value& root, Style& style)
     readFloatField(*layout, "caret_width", style.caret_width, 0.0F, 10'000.0F);
 }
 
-<<<<<<< HEAD
 void readPaletteConfig(const Kabuto::IJSON::Value& root, PaletteStyle& palette)
-=======
-void readThemesConfig(const Json::Value& root, const std::filesystem::path& path, std::vector<ThemeDescription>& themes)
->>>>>>> origin/Release
 {
     const auto value = objectField(root, "palette");
     if (!value)
@@ -2495,13 +2491,8 @@ inline void TextAreaObject::render()
 
     drawPanel(renderer, press_.background(palette.surface, palette), palette.border, bounds);
 
-<<<<<<< HEAD
     const BoxF            inner = insetBox(bounds, pad);
     Common::IRendererEx1* clip  = acquireClip(context_);
-=======
-    const BoxF     inner = insetBox(bounds, pad);
-    IRendererClip* clip  = acquireClip(context_);
->>>>>>> origin/Release
 
     const IRenderer::Color text_color = enabled_ ? palette.text : palette.border;
     if (!text_.empty())

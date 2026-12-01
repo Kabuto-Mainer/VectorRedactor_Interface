@@ -209,11 +209,7 @@ inline bool PolygonShape::processEvent(IInputPump::Event const& /*event*/)
 
 inline void PolygonShape::render()
 {
-<<<<<<< HEAD
     Common::IRendererEx1*        renderer{};
-=======
-    IVertexRenderer*             renderer{};
->>>>>>> origin/Release
     const ApplicationCore::Error error =
         ApplicationCore::instance().queryInterface(Common::IID_RENDERER_EX1, reinterpret_cast<void**>(&renderer));
 
@@ -225,15 +221,9 @@ inline void PolygonShape::render()
 
     for (auto const& triangle : vertex())
     {
-<<<<<<< HEAD
         renderer->renderVertex(color(), Common::IRendererEx1::Vertex{mapLocalToGlobal(triangle.x0),
                                                                      mapLocalToGlobal(triangle.x1),
                                                                      mapLocalToGlobal(triangle.x2)});
-=======
-        renderer->renderVertex(color(),
-                               IVertexRenderer::Vertex{mapLocalToGlobal(triangle.x0), mapLocalToGlobal(triangle.x1),
-                                                       mapLocalToGlobal(triangle.x2)});
->>>>>>> origin/Release
     }
 
     assert(children().empty());
