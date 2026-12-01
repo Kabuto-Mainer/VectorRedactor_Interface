@@ -126,5 +126,17 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
+<<<<<<< HEAD
+=======
+    error = core.registerInterface(Kabuto::IID_TOOL_MANAGER_PRO,
+                                   static_cast<void*>(static_cast<Kabuto::IToolManagerPro*>(&manager)));
+    if (error != ApplicationCore::Error::SUCCESS)
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Failed to register IToolManagerPro: %s",
+                             ApplicationCore::strError(error));
+        return false;
+    }
+
+>>>>>>> origin/Release
     return true;
 }

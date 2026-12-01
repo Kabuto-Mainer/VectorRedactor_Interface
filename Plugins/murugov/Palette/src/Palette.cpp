@@ -2,14 +2,14 @@
 
 #include "Interfaces/IDesktop.hpp"
 
-#include <memory>
-#include <variant>
+#include <dlfcn.h>
+#include <filesystem>
 #include <fstream>
+#include <memory>
 #include <regex>
 #include <sstream>
 #include <string>
-#include <dlfcn.h>
-#include <filesystem>
+#include <variant>
 
 namespace Murugov
 {
@@ -94,8 +94,8 @@ void TPaletteWidget::render()
         if (i == selected_index_)
         {
             renderer_.renderRectLines(IRenderer::Color::BLUE, global_b);
-            const BoxF inner(global_b.left() + 1.0F, global_b.top() + 1.0F,
-                             global_b.right() - 1.0F, global_b.bottom() - 1.0F);
+            const BoxF inner(global_b.left() + 1.0F, global_b.top() + 1.0F, global_b.right() - 1.0F,
+                             global_b.bottom() - 1.0F);
             renderer_.renderRectLines(IRenderer::Color::WHITE, inner);
         }
         else
@@ -126,15 +126,15 @@ Palette::Palette()
     }
 
     std::filesystem::path config_path = "palette.json";
-    
+
     Dl_info info;
     if (dladdr(reinterpret_cast<void*>(&Palette::instance), &info) != 0 && info.dli_fname != nullptr)
     {
         config_path = std::filesystem::path(info.dli_fname).parent_path() / "palette.json";
     }
-    
+
     const Config cfg = loadConfig(config_path.string());
-    
+
     auto widget = std::make_unique<TPaletteWidget>(Vec2F{cfg.anchor_x, cfg.anchor_y}, *renderer);
     widget_     = widget.get();
     widget_id_  = widget->id();
@@ -167,7 +167,7 @@ Palette::~Palette()
 
 Palette::Config Palette::loadConfig(const std::string& filepath)
 {
-    Config cfg;
+    Config        cfg;
     std::ifstream file(filepath);
     if (!file.is_open())
     {
@@ -175,7 +175,7 @@ Palette::Config Palette::loadConfig(const std::string& filepath)
         return cfg;
     }
 
-    
+
     std::stringstream buffer;
     buffer << file.rdbuf();
     const std::string content = buffer.str();
@@ -183,7 +183,7 @@ Palette::Config Palette::loadConfig(const std::string& filepath)
     auto extractFloat = [&content](const std::string& key, float default_val) -> float
     {
         const std::regex pattern("\"" + key + "\"\\s*:\\s*([-+]?[0-9]*\\.?[0-9]+)");
-        std::smatch match;
+        std::smatch      match;
         if (std::regex_search(content, match, pattern) && match.size() > 1)
         {
             try
@@ -229,6 +229,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    return ApplicationCore::instance().registerInterface(Murugov::IID_PALETTE, static_cast<Murugov::IPalette*>(&palette)) ==
-           ApplicationCore::Error::SUCCESS;
+    return ApplicationCore::instance().registerInterface(
+               Murugov::IID_PALETTE, static_cast<Murugov::IPalette*>(&palette)
+           ) == ApplicationCore::Error::SUCCESS;
 }

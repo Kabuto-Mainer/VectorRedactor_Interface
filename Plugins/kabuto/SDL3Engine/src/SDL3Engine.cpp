@@ -1606,7 +1606,18 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     if (ApplicationCore::instance().registerInterface(
+<<<<<<< HEAD
             Common::IID_RENDERER_EX1, static_cast<Common::IRendererEx1*>(&engine)
+=======
+            IID_VERTEX_RENDERER, static_cast<Kabuto::IVertexRenderer*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
+    {
+        return false;
+    }
+
+    if (ApplicationCore::instance().registerInterface(
+            IID_RENDERER_CLIP, static_cast<Kabuto::IRendererClip*>(&engine)
+>>>>>>> origin/Release
         ) != ApplicationCore::Error::SUCCESS)
     {
         return false;

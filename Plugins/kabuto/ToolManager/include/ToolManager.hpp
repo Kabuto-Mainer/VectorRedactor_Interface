@@ -2,6 +2,11 @@
 
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
+<<<<<<< HEAD
+=======
+#include "Utils/Signal.hpp"
+#include "export/IToolManagerPro.hpp"
+>>>>>>> origin/Release
 
 #include <cstdint>
 #include <memory>

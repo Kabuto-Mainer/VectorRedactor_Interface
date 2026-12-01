@@ -1,6 +1,9 @@
 #include "export/Polygon.hpp"
 
+<<<<<<< HEAD
 #include "Common/IShapeFactory.hpp"
+=======
+>>>>>>> origin/Release
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/Package.hpp"
 #include "export/EllipseShape.hpp"
@@ -27,8 +30,13 @@ T* queryInterface(IID iid)
 template<typename Shape>
 void registerShape(Common::IShapeFactory& factory, IDocument::TShape::TypeID type_id)
 {
+<<<<<<< HEAD
     factory.add(type_id, &Shape::loadFrom,
                 [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); });
+=======
+    factory.registry(type_id, &Shape::loadFrom,
+                     [](IDocument::TShape& shape, std::ostream& stream) { static_cast<Shape&>(shape).saveTo(stream); });
+>>>>>>> origin/Release
 }
 
 } // namespace

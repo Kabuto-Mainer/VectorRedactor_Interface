@@ -9,8 +9,8 @@
 #include "Utils/Vec2F.hpp"
 
 #include <array>
-#include <string>
 #include <cstddef>
+#include <string>
 
 extern "C" InitPackageFunc INIT_PACKAGE_FUNC_NAME;
 
@@ -21,14 +21,10 @@ class TPaletteWidget final : public TWidget
 {
 public:
     static constexpr std::array<IRenderer::Color, 16> COLORS = {
-        IRenderer::Color::WHITE,      IRenderer::Color::BLACK,
-        IRenderer::Color::LIGHT_GRAY, IRenderer::Color::DARK_GRAY,
-        IRenderer::Color::RED,        IRenderer::Color::ORANGE,
-        IRenderer::Color::YELLOW,     IRenderer::Color::BROWN,
-        IRenderer::Color::GREEN,      IRenderer::Color::CYAN,
-        IRenderer::Color::BLUE,       IRenderer::Color::PURPLE,
-        IRenderer::Color::PINK,       IRenderer::Color::MAGENTA,
-        IRenderer::Color::GRAY,       IRenderer::Color::TRANSPARENT,
+        IRenderer::Color::WHITE, IRenderer::Color::BLACK,   IRenderer::Color::LIGHT_GRAY, IRenderer::Color::DARK_GRAY,
+        IRenderer::Color::RED,   IRenderer::Color::ORANGE,  IRenderer::Color::YELLOW,     IRenderer::Color::BROWN,
+        IRenderer::Color::GREEN, IRenderer::Color::CYAN,    IRenderer::Color::BLUE,       IRenderer::Color::PURPLE,
+        IRenderer::Color::PINK,  IRenderer::Color::MAGENTA, IRenderer::Color::GRAY,       IRenderer::Color::TRANSPARENT,
     };
 
     static constexpr float SWATCH_SIZE = 32.0F;
@@ -41,7 +37,10 @@ public:
     bool processEvent(const IInputPump::Event& event) override;
     void render() override;
 
-    IRenderer::Color selectedColor() const { return COLORS[selected_index_]; }
+    IRenderer::Color selectedColor() const
+    {
+        return COLORS[selected_index_];
+    }
 
 private:
     BoxF swatchBox(std::size_t index) const;
@@ -76,10 +75,13 @@ public:
 
     static Palette& instance();
 
-    bool isValid() const { return initialized_; }
+    bool isValid() const
+    {
+        return initialized_;
+    }
 
     /* from IPalette */
-    
+
     IRenderer::Color selectedColor() const override;
 };
 

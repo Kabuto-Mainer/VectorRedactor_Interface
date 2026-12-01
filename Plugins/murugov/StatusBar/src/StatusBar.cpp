@@ -18,9 +18,8 @@ namespace Murugov
 
 /* ====================== TStatusBarWidget ====================== */
 
-TStatusBarWidget::TStatusBarWidget(float window_width, float window_height, float bar_height,
-                                   IRenderer& renderer, IRenderer::FontID font_id)
-    : renderer_(renderer), font_id_(font_id)
+TStatusBarWidget::TStatusBarWidget(float window_width, float window_height, float bar_height, IRenderer& renderer,
+                                   IRenderer::FontID font_id) : renderer_(renderer), font_id_(font_id)
 {
     const Vec2F top_left{0.0F, window_height - bar_height};
     const Vec2F bottom_right{window_width, window_height};
@@ -160,10 +159,10 @@ StatusBar::StatusBar()
 
     const Config cfg = loadConfig(config_path.string());
 
-    auto widget = std::make_unique<TStatusBarWidget>(cfg.window_width, cfg.window_height, cfg.bar_height,
-                                                     *renderer, font_id);
-    widget_     = widget.get();
-    widget_id_  = widget->id();
+    auto widget =
+        std::make_unique<TStatusBarWidget>(cfg.window_width, cfg.window_height, cfg.bar_height, *renderer, font_id);
+    widget_    = widget.get();
+    widget_id_ = widget->id();
 
     if (desktop->add(std::move(widget)) != IDesktop::Error::SUCCESS)
     {
@@ -193,7 +192,7 @@ StatusBar::~StatusBar()
 
 StatusBar::Config StatusBar::loadConfig(const std::string& filepath)
 {
-    Config cfg;
+    Config        cfg;
     std::ifstream file(filepath);
     if (!file.is_open())
     {
@@ -208,7 +207,7 @@ StatusBar::Config StatusBar::loadConfig(const std::string& filepath)
     auto extractFloat = [&content](const std::string& key, float default_val) -> float
     {
         const std::regex pattern("\"" + key + "\"\\s*:\\s*([-+]?[0-9]*\\.?[0-9]+)");
-        std::smatch match;
+        std::smatch      match;
         if (std::regex_search(content, match, pattern) && match.size() > 1)
         {
             try
@@ -262,7 +261,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    return ApplicationCore::instance().registerInterface(Murugov::IID_STATUS_BAR,
-                                                         static_cast<Murugov::IStatusBar*>(&bar)) ==
-           ApplicationCore::Error::SUCCESS;
+    return ApplicationCore::instance().registerInterface(
+               Murugov::IID_STATUS_BAR, static_cast<Murugov::IStatusBar*>(&bar)
+           ) == ApplicationCore::Error::SUCCESS;
 }

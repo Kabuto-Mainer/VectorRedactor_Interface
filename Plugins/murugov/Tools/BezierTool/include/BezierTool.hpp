@@ -1,11 +1,11 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
@@ -27,8 +27,14 @@ class BezierColorComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 4;
 
-    IRenderer::Color color() const { return color_; }
-    void             setColor(const IRenderer::Color& color) { color_ = color; }
+    IRenderer::Color color() const
+    {
+        return color_;
+    }
+    void setColor(const IRenderer::Color& color)
+    {
+        color_ = color;
+    }
 
 protected:
     IRenderer::Color color_ = IRenderer::Color::WHITE;
@@ -101,7 +107,10 @@ public:
 
     bool   hitTest(Vec2F const& pos) const override;
     BoxF   axesAlignedBoundingBox() const override;
-    TypeID tid() const override { return BEZIER_SHAPE_ID; }
+    TypeID tid() const override
+    {
+        return BEZIER_SHAPE_ID;
+    }
 
     Error queryComponent(IDocument::AShapeComponent::ID coid, IDocument::AShapeComponent** component) override;
     Error queryComponent(IDocument::AShapeComponent::ID     coid,
@@ -124,7 +133,10 @@ public:
     BezierTool& operator=(const BezierTool&) = delete;
     BezierTool& operator=(BezierTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
 
@@ -216,8 +228,7 @@ inline void BezierCurveShape::render()
 
     for (std::size_t i = 1; i < local_polyline_.size(); ++i)
     {
-        renderer->renderLine(color(), mapLocalToGlobal(local_polyline_[i - 1]),
-                             mapLocalToGlobal(local_polyline_[i]));
+        renderer->renderLine(color(), mapLocalToGlobal(local_polyline_[i - 1]), mapLocalToGlobal(local_polyline_[i]));
     }
 }
 
@@ -374,7 +385,8 @@ inline bool BezierTool::processEvent(const IInputPump::Event& event)
     if (const auto* key = std::get_if<IInputPump::EventKeyboard>(&event))
     {
         if (key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
-            key->key() == IInputPump::EventKeyboard::Key::ESC && !nodes_.empty())
+            key->key() == IInputPump::EventKeyboard::Key::ESC &&
+            !nodes_.empty())
         {
             cancelCurve();
             return true;
@@ -412,7 +424,7 @@ inline bool BezierTool::processEvent(const IInputPump::Event& event)
         {
             if (is_dragging_ && !nodes_.empty())
             {
-                BezierNode& curr = nodes_.back();
+                BezierNode& curr  = nodes_.back();
                 const Vec2F delta = pos - curr.anchor;
                 curr.handle_out   = curr.anchor + delta;
                 curr.handle_in    = curr.anchor - delta;

@@ -4,14 +4,14 @@
 #include "Interfaces/IDocument.hpp"
 
 #include <algorithm>
+#include <dlfcn.h>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <regex>
 #include <sstream>
 #include <utility>
 #include <variant>
-#include <dlfcn.h>
-#include <filesystem>
 
 namespace Murugov
 {
@@ -34,7 +34,10 @@ public:
         return true;
     }
 
-    const std::vector<TObject::ID>& ids() const { return ids_; }
+    const std::vector<TObject::ID>& ids() const
+    {
+        return ids_;
+    }
 
 private:
     std::vector<TObject::ID> ids_;
@@ -107,8 +110,8 @@ void centerAllShapes()
 
 /* ====================== TMainMenuWidget ====================== */
 
-TMainMenuWidget::TMainMenuWidget(float window_width, float bar_height, IRenderer& renderer, IRenderer::FontID font_id)
-    : renderer_(renderer), font_id_(font_id), bar_height_(bar_height)
+TMainMenuWidget::TMainMenuWidget(float window_width, float bar_height, IRenderer& renderer, IRenderer::FontID font_id) :
+    renderer_(renderer), font_id_(font_id), bar_height_(bar_height)
 {
     setBox(BoxF(Vec2F{0.0F, 0.0F}, Vec2F{window_width, bar_height_}));
 }
@@ -354,18 +357,18 @@ MainMenu::MainMenu()
     }
 
     std::filesystem::path config_path = "main_menu.json";
-    
+
     Dl_info info;
     if (dladdr(reinterpret_cast<void*>(&MainMenu::instance), &info) != 0 && info.dli_fname != nullptr)
     {
         config_path = std::filesystem::path(info.dli_fname).parent_path() / "main_menu.json";
     }
-    
+
     const Config cfg = loadConfig(config_path.string());
-    
-    auto widget      = std::make_unique<TMainMenuWidget>(cfg.width, cfg.height, *renderer, font_id);
-    widget_          = widget.get();
-    widget_id_       = widget->id();
+
+    auto widget = std::make_unique<TMainMenuWidget>(cfg.width, cfg.height, *renderer, font_id);
+    widget_     = widget.get();
+    widget_id_  = widget->id();
 
     if (desktop->add(std::move(widget)) != IDesktop::Error::SUCCESS)
     {
@@ -406,7 +409,7 @@ void MainMenu::registerDefaultItems()
 
 MainMenu::Config MainMenu::loadConfig(const std::string& filepath)
 {
-    Config cfg;
+    Config        cfg;
     std::ifstream file(filepath);
     if (!file.is_open())
     {
@@ -421,7 +424,7 @@ MainMenu::Config MainMenu::loadConfig(const std::string& filepath)
     auto extractFloat = [&content](const std::string& key, float default_val) -> float
     {
         const std::regex pattern("\"" + key + "\"\\s*:\\s*([-+]?[0-9]*\\.?[0-9]+)");
-        std::smatch match;
+        std::smatch      match;
         if (std::regex_search(content, match, pattern) && match.size() > 1)
         {
             try
@@ -466,7 +469,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    return ApplicationCore::instance().registerInterface(Murugov::IID_MAIN_MENU,
-                                                         static_cast<Murugov::IMainMenu*>(&menu)) ==
-           ApplicationCore::Error::SUCCESS;
+    return ApplicationCore::instance().registerInterface(
+               Murugov::IID_MAIN_MENU, static_cast<Murugov::IMainMenu*>(&menu)
+           ) == ApplicationCore::Error::SUCCESS;
 }

@@ -11,97 +11,95 @@
 
 class Icon
 {
-	public:
-		explicit Icon(IRenderer::TextureID texture);
-		explicit Icon(const std::string& filename);
+public:
+    explicit Icon(IRenderer::TextureID texture);
+    explicit Icon(const std::string& filename);
 
-		IRenderer::TextureID texture() const;
-		void render(const BoxF& box) const;
+    IRenderer::TextureID texture() const;
+    void                 render(const BoxF& box) const;
 
-	private:
-		IRenderer::TextureID texture_;
+private:
+    IRenderer::TextureID texture_;
 };
 
 class BlankWindow : public TWidget
 {
-	public:
-		void setBackground(const IRenderer::Color& background);
+public:
+    void setBackground(const IRenderer::Color& background);
 
-		bool processEvent(const IInputPump::Event& event) override;
-		void render() override;
+    bool processEvent(const IInputPump::Event& event) override;
+    void render() override;
 
-	private:
-		IRenderer::Color background_ = IRenderer::Color::TRANSPARENT;
+private:
+    IRenderer::Color background_ = IRenderer::Color::TRANSPARENT;
 };
 
 class CloseableWindow : public BlankWindow
 {
-	public:
-		CloseableWindow();
+public:
+    CloseableWindow();
 };
 
 class Button : public TWidget
 {
-	public:
-		enum class State
-		{
-			NORMAL,
-			HOVERED,
-			PRESSED,
-		};
+public:
+    enum class State
+    {
+        NORMAL,
+        HOVERED,
+        PRESSED,
+    };
 
-		virtual ~Button() = default;
+    virtual ~Button() = default;
 
-		State state() const;
-		void connectOnPress(std::function<void()> callback);
-		void connectOnHover(std::function<void()> callback);
+    State state() const;
+    void  connectOnPress(std::function<void()> callback);
+    void  connectOnHover(std::function<void()> callback);
 
-		void render() override = 0;
-		bool processEvent(const IInputPump::Event& event) override final;
+    void render() override = 0;
+    bool processEvent(const IInputPump::Event& event) override final;
 
-	private:
-		State    state_ = State::NORMAL;
-		Signal<> on_press_;
-		Signal<> on_hover_;
+private:
+    State    state_ = State::NORMAL;
+    Signal<> on_press_;
+    Signal<> on_hover_;
 };
 
 class StandardButton : public Button
 {
-	public:
-		void render() override final;
+public:
+    void render() override final;
 };
 
 class TexturedButton : public Button
 {
-	public:
-		struct Icons
-		{
-			Icon normal, hovered, pressed;
-		};
+public:
+    struct Icons
+    {
+        Icon normal, hovered, pressed;
+    };
 
-		explicit TexturedButton(const Icons& icons);
+    explicit TexturedButton(const Icons& icons);
 
-		void render() override final;
+    void render() override final;
 
-	private:
-		Icons icons_;
+private:
+    Icons icons_;
 };
 
 class CloseButton final : public TexturedButton
 {
-	public:
-		CloseButton();
+public:
+    CloseButton();
 
-	private:
-		static constexpr struct
-		{
-			const char *normal, *hovered, *pressed;
-		}
-		TEXTURE_FILENAMES
-		{
-			// FIXME: specify real files to load
-			.normal  = "./images/normal.png",
-			.hovered = "./images/hovered.png",
-			.pressed = "./images/pressed.png",
-		};
+private:
+    static constexpr struct
+    {
+        const char *normal, *hovered, *pressed;
+    } TEXTURE_FILENAMES{
+        // FIXME: specify real files to load
+        .normal  = "./images/normal.png",
+        .hovered = "./images/hovered.png",
+        .pressed = "./images/pressed.png",
+    };
 };

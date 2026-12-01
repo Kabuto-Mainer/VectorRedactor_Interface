@@ -1,9 +1,9 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Utils/BoxF.hpp"
@@ -35,8 +35,14 @@ class SelectColorComponent : public IDocument::AShapeComponent
 public:
     constexpr static const ID COID = 4;
 
-    IRenderer::Color color() const { return color_; }
-    void             setColor(const IRenderer::Color& color) { color_ = color; }
+    IRenderer::Color color() const
+    {
+        return color_;
+    }
+    void setColor(const IRenderer::Color& color)
+    {
+        color_ = color;
+    }
 
 protected:
     IRenderer::Color color_;
@@ -775,8 +781,10 @@ inline void SelectTool::render()
         {
             last_palette_color_ = curr_color;
         }
-        else if (curr_color->r != last_palette_color_->r || curr_color->g != last_palette_color_->g ||
-                 curr_color->b != last_palette_color_->b || curr_color->a != last_palette_color_->a)
+        else if (curr_color->r != last_palette_color_->r ||
+                 curr_color->g != last_palette_color_->g ||
+                 curr_color->b != last_palette_color_->b ||
+                 curr_color->a != last_palette_color_->a)
         {
             applyColorToSelection(*curr_color);
             last_palette_color_ = curr_color;

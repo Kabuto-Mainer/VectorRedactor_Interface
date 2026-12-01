@@ -4,7 +4,7 @@
 
 namespace Murugov
 {
-    
+
 ToolManager& ToolManager::instance()
 {
     static ToolManager instance;

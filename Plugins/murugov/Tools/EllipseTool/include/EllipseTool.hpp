@@ -1,15 +1,15 @@
 #pragma once
 
+#include "../../Palette/IMurugovPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
-#include "../../Palette/IMurugovPalette.hpp"
-#include "export/EllipseShape.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
+#include "export/EllipseShape.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,7 +37,10 @@ public:
     EllipseTool& operator=(const EllipseTool&) = delete;
     EllipseTool& operator=(EllipseTool&&)      = delete;
 
-    ID   id() const override { return id_; }
+    ID id() const override
+    {
+        return id_;
+    }
     bool processEvent(const IInputPump::Event& event) override;
     void render();
 
@@ -47,7 +50,7 @@ private:
     Vec2F            toDocLocal(const Vec2F& global_pos) const;
     Vec2F            toDocGlobal(const Vec2F& local_pos) const;
     IRenderer::Color currentColor() const;
-    
+
     ID         id_;
     IDocument& document_;
     IRenderer& renderer_;
@@ -99,7 +102,8 @@ inline bool EllipseTool::processEvent(const IInputPump::Event& event)
     if (const auto* key = std::get_if<IInputPump::EventKeyboard>(&event))
     {
         if (key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
-            key->key() == IInputPump::EventKeyboard::Key::ESC && is_drawing_)
+            key->key() == IInputPump::EventKeyboard::Key::ESC &&
+            is_drawing_)
         {
             is_drawing_ = false;
             return true;
@@ -176,8 +180,8 @@ inline void EllipseTool::render()
     const Vec2F g1 = toDocGlobal(start_local_);
     const Vec2F g2 = toDocGlobal(current_local_);
 
-    const BoxF preview(std::min(g1.x(), g2.x()), std::min(g1.y(), g2.y()),
-                       std::max(g1.x(), g2.x()), std::max(g1.y(), g2.y()));
+    const BoxF preview(std::min(g1.x(), g2.x()), std::min(g1.y(), g2.y()), std::max(g1.x(), g2.x()),
+                       std::max(g1.y(), g2.y()));
 
     renderer_.renderEllipse(currentColor(), preview);
     renderer_.renderEllipseLines(currentColor(), preview);

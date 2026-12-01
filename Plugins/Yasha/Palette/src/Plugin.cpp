@@ -1,11 +1,10 @@
-#include "Palette.hpp"
-
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/Package.hpp"
+#include "Palette.hpp"
 
-#include <json/json.h>
 #include <cmath>
 #include <fstream>
+#include <json/json.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,19 +12,18 @@
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
     constexpr const char* config_path = "Palette/config.json";
-    std::ifstream config_file(config_path);
+    std::ifstream         config_file(config_path);
     if (!config_file)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Cannot open %s", config_path);
         return false;
     }
-    Json::Value config;
+    Json::Value             config;
     Json::CharReaderBuilder reader;
-    std::string errors;
+    std::string             errors;
     if (!Json::parseFromStream(reader, config_file, &config, &errors))
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Invalid %s: %s",
-                             config_path, errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Invalid %s: %s", config_path, errors.c_str());
         return false;
     }
     if (!config.isObject())
@@ -35,8 +33,11 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     const auto& position = config["position"];
-    if (!position.isObject() || !position["x"].isNumeric() || !position["y"].isNumeric() ||
-        !std::isfinite(position["x"].asFloat()) || !std::isfinite(position["y"].asFloat()))
+    if (!position.isObject() ||
+        !position["x"].isNumeric() ||
+        !position["y"].isNumeric() ||
+        !std::isfinite(position["x"].asFloat()) ||
+        !std::isfinite(position["y"].asFloat()))
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Invalid position in %s", config_path);
         return false;
@@ -70,8 +71,8 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         colors.push_back({channels[0], channels[1], channels[2], channels[3]});
     }
 
-    const auto error = Yasha::initializePalette(
-        Vec2F{position["x"].asFloat(), position["y"].asFloat()}, std::move(colors));
+    const auto error =
+        Yasha::initializePalette(Vec2F{position["x"].asFloat(), position["y"].asFloat()}, std::move(colors));
     if (error != ApplicationCore::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Palette initialization failed: %s",
