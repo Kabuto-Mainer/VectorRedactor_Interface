@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Common/IPalette.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
@@ -12,7 +13,7 @@
 #include "Utils/Vec2F.hpp"
 #include "export/Components.hpp"
 #include "export/ICamera.hpp"
-#include "export/IPalette.hpp"
+#include "export/IHistory.hpp"
 #include "export/IUIFramework.hpp"
 
 #include <algorithm>
@@ -57,8 +58,8 @@ public:
         Factory                             factory;
     }; // struct ShapeOption
 
-    AddShapeTool(IDocument& document, IPalette& palette, ICamera& camera, std::vector<ShapeOption> options,
-                 AddShapeSettings settings = {});
+    AddShapeTool(IDocument& document, IHistory& history, Common::IPalette& palette, ICamera& camera,
+                 std::vector<ShapeOption> options, AddShapeSettings settings = {});
     ~AddShapeTool() override = default;
 
     AddShapeTool(const AddShapeTool&)            = delete;
@@ -68,12 +69,13 @@ public:
 
     IToolManager::ATool::ID id() const override;
     bool                    processEvent(const IInputPump::Event& event) override;
+    void                    enable() override;
     /**
      * Removes everything the tool has added on top of the document: the shape
-     * menu and an unfinished dragged shape. Called by the plugin when another
-     * tool becomes active.
+     * menu and an unfinished dragged shape. Called by the tool manager when
+     * another tool becomes active.
      */
-    void deactivate();
+    void disable() override;
 
 private:
     static constexpr float CENTER_FACTOR = 0.5F;
@@ -100,7 +102,8 @@ private:
     void applyPaletteColor(IDocument::TShape& shape) const;
 
     IDocument&               document_;
-    IPalette&                palette_;
+    IHistory&                history_;
+    Common::IPalette&        palette_;
     ICamera&                 camera_;
     std::vector<ShapeOption> options_;
     AddShapeSettings         settings_;
@@ -115,9 +118,10 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline AddShapeTool::AddShapeTool(IDocument& document, IPalette& palette, ICamera& camera,
+inline AddShapeTool::AddShapeTool(IDocument& document, IHistory& history, Common::IPalette& palette, ICamera& camera,
                                   std::vector<ShapeOption> options, AddShapeSettings settings) :
-    document_(document), palette_(palette), camera_(camera), options_(std::move(options)), settings_(settings)
+    document_(document), history_(history), palette_(palette), camera_(camera), options_(std::move(options)),
+    settings_(settings)
 {
 }
 
@@ -126,7 +130,11 @@ inline IToolManager::ATool::ID AddShapeTool::id() const
     return ID;
 }
 
-inline void AddShapeTool::deactivate()
+inline void AddShapeTool::enable()
+{
+}
+
+inline void AddShapeTool::disable()
 {
     closeShapeMenu();
     cancelDrag();
@@ -345,6 +353,8 @@ inline bool AddShapeTool::endDrag(const Vec2F& global_pos)
     shape_    = nullptr;
     shape_id_ = 0;
     dragging_ = false;
+
+    history_.commit();
 
     return true;
 }

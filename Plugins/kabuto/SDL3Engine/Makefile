@@ -1,6 +1,6 @@
 CXX      := clang++
 CXXFLAGS := -std=c++23 -fpic -g -Wall -Wextra
-INCLUDES := -I../../../SDK -I.
+INCLUDES := -I../../../SDK -I../../../Plugins/ -I.
 LDLIBS   := -ldl -lSDL3 -lSDL3_gfx -lSDL3_ttf -lSDL3_image -ljsoncpp
 
 SRC     := src/SDL3Engine.cpp

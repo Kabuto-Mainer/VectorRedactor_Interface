@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Common/IPalette.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IToolManager.hpp"
@@ -9,7 +10,7 @@
 #include "Utils/Vec2F.hpp"
 #include "export/Components.hpp"
 #include "export/ICamera.hpp"
-#include "export/IPalette.hpp"
+#include "export/IHistory.hpp"
 #include "export/Polygon.hpp"
 #include "export/PolygonComponent.hpp"
 
@@ -46,7 +47,8 @@ class AddPolygonTool final : public IToolManager::ATool
 public:
     static constexpr IToolManager::ATool::ID ID = 1'324;
 
-    AddPolygonTool(IDocument& document, IPalette& palette, ICamera& camera, AddPolygonSettings settings = {});
+    AddPolygonTool(IDocument& document, IHistory& history, Common::IPalette& palette, ICamera& camera,
+                   AddPolygonSettings settings = {});
     ~AddPolygonTool() override = default;
 
     AddPolygonTool(const AddPolygonTool&)            = delete;
@@ -56,11 +58,12 @@ public:
 
     IToolManager::ATool::ID id() const override;
     bool                    processEvent(const IInputPump::Event& event) override;
+    void                    enable() override;
     /**
-     * Removes the unfinished polygon from the document. Called by the plugin
-     * when another tool becomes active.
+     * Removes the unfinished polygon from the document. Called by the tool
+     * manager when another tool becomes active.
      */
-    void deactivate();
+    void disable() override;
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -82,7 +85,8 @@ private:
     bool               isNearFirstPoint(const Vec2F& global_pos);
 
     IDocument&         document_;
-    IPalette&          palette_;
+    IHistory&          history_;
+    Common::IPalette&  palette_;
     ICamera&           camera_;
     AddPolygonSettings settings_;
 
@@ -97,9 +101,9 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline AddPolygonTool::AddPolygonTool(IDocument& document, IPalette& palette, ICamera& camera,
-                                      AddPolygonSettings settings) :
-    document_(document), palette_(palette), camera_(camera), settings_(settings)
+inline AddPolygonTool::AddPolygonTool(IDocument& document, IHistory& history, Common::IPalette& palette,
+                                      ICamera& camera, AddPolygonSettings settings) :
+    document_(document), history_(history), palette_(palette), camera_(camera), settings_(settings)
 {
 }
 
@@ -108,7 +112,11 @@ inline IToolManager::ATool::ID AddPolygonTool::id() const
     return ID;
 }
 
-inline void AddPolygonTool::deactivate()
+inline void AddPolygonTool::enable()
+{
+}
+
+inline void AddPolygonTool::disable()
 {
     cancelPolygon();
 }
@@ -261,6 +269,8 @@ inline bool AddPolygonTool::finishPolygon()
     draft_id_ = 0;
     points_.clear();
     last_added_global_.reset();
+
+    history_.commit();
 
     return true;
 }

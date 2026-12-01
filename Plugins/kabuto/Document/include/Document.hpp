@@ -5,9 +5,13 @@
 #include "Utils/Transformable.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/ICamera.hpp"
+#include "export/IHistory.hpp"
 
+#include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace Kabuto
 {
@@ -76,6 +80,35 @@ private:
     float       min_scale_ = ICamera::MIN_SCALE;
     float       max_scale_ = ICamera::MAX_SCALE;
 }; // class CDocument
+
+class CHistory final : public IHistory
+{
+public:
+    CHistory(const CHistory&)            = delete;
+    CHistory(CHistory&&)                 = delete;
+    CHistory& operator=(const CHistory&) = delete;
+    CHistory& operator=(CHistory&&)      = delete;
+
+    static CHistory& instance();
+
+    void commit() override;
+    void undo() override;
+    void redo() override;
+
+private:
+    CHistory();
+    ~CHistory() override;
+
+    std::filesystem::path snapshotPath(std::size_t index) const;
+    void                  dropRedoTail();
+    void                  clearDocument();
+    void                  restore(const std::filesystem::path& path);
+
+    std::vector<std::filesystem::path> snapshots_;
+    std::size_t                        position_   = 0;
+    std::size_t                        next_index_ = 0;
+    std::filesystem::path              directory_;
+}; // class CHistory
 
 }; // namespace Document
 

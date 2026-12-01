@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 // ==========================================================================================================================================================
 // KABUTO
@@ -66,8 +67,9 @@ public:
     template<TypeValue T, typename... Path>
     std::optional<TypedValue<T>> get(const Path&... path) const;
 
-    size_t               size() const;
-    std::optional<Value> operator[](size_t index) const;
+    size_t                   size() const;
+    std::optional<Value>     operator[](size_t index) const;
+    std::vector<std::string> memberNames() const;
 
 private:
     Json::Value node_;
@@ -328,6 +330,11 @@ inline std::optional<IJSON::Value> IJSON::Value::operator[](size_t index) const
     }
 
     return IJSON::Value(node_[static_cast<Json::Value::ArrayIndex>(index)]);
+}
+
+inline std::vector<std::string> IJSON::Value::memberNames() const
+{
+    return node_.isObject() ? node_.getMemberNames() : std::vector<std::string>{};
 }
 
 } // namespace Kabuto

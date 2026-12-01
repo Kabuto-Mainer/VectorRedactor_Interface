@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Common/IPalette.hpp"
 #include "Interfaces/Package.hpp"
-#include "export/IPalette.hpp"
 #include "kabuto/UIFW/export/IUIFramework.hpp"
 
 #include <memory>
@@ -29,7 +29,7 @@ struct PaletteConfig
     std::vector<IRenderer::Color> swatches        = defaultSwatches();
 };
 
-class CPalette final : public IPalette
+class CPalette final : public Common::IPalette
 {
 public:
     CPalette(const CPalette&)            = delete;
@@ -49,7 +49,7 @@ private:
     Color color_;
 }; // class CPalette
 
-std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, IPalette& palette,
+std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, Common::IPalette& palette,
                                                               const PaletteConfig& config);
 
 } // namespace Palette

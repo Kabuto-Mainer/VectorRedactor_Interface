@@ -1,10 +1,10 @@
 #pragma once
 
+#include "Common/IRendererEx1.hpp"
 #include "Components.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
-#include "Plugins/kabuto/SDL3Engine/export/VertexRenderer.hpp"
 #include "PolygonComponent.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Matrix3F.hpp"
@@ -209,9 +209,13 @@ inline bool PolygonShape::processEvent(IInputPump::Event const& /*event*/)
 
 inline void PolygonShape::render()
 {
+<<<<<<< HEAD
+    Common::IRendererEx1*        renderer{};
+=======
     IVertexRenderer*             renderer{};
+>>>>>>> origin/Release
     const ApplicationCore::Error error =
-        ApplicationCore::instance().queryInterface(IID_VERTEX_RENDERER, reinterpret_cast<void**>(&renderer));
+        ApplicationCore::instance().queryInterface(Common::IID_RENDERER_EX1, reinterpret_cast<void**>(&renderer));
 
     if (error != ApplicationCore::Error::SUCCESS || renderer == nullptr)
     {
@@ -221,9 +225,15 @@ inline void PolygonShape::render()
 
     for (auto const& triangle : vertex())
     {
+<<<<<<< HEAD
+        renderer->renderVertex(color(), Common::IRendererEx1::Vertex{mapLocalToGlobal(triangle.x0),
+                                                                     mapLocalToGlobal(triangle.x1),
+                                                                     mapLocalToGlobal(triangle.x2)});
+=======
         renderer->renderVertex(color(),
                                IVertexRenderer::Vertex{mapLocalToGlobal(triangle.x0), mapLocalToGlobal(triangle.x1),
                                                        mapLocalToGlobal(triangle.x2)});
+>>>>>>> origin/Release
     }
 
     assert(children().empty());

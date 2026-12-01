@@ -4,16 +4,17 @@
     "arguments": [
       "/usr/bin/clang++",
       "-std=c++23",
-      "-fpic",
-      "-Iinclude",
-      "-I../../../SDK",
-      "-I.",
+      "-fPIC",
       "-g",
       "-Wall",
       "-Wextra",
+      "-Iinclude",
+      "-I../../../SDK",
+      "-I../../../Plugins/",
+      "-I.",
+      "src/UIFW.cpp",
       "-o",
-      "libkabuto_UIFW.so",
-      "src/UIFW.cpp"
+      "libkabuto_UIFW.so"
     ],
     "directory": "/home/kabuto/Work/DED/GDInterface/Plugins/kabuto/UIFW",
     "output": "libkabuto_UIFW.so"

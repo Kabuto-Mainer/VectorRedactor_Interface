@@ -4,6 +4,7 @@
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Utils/Vec2F.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -11,7 +12,6 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <json/json.h>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -106,140 +106,110 @@ std::filesystem::path configFilePath()
     return executableDirectory() / "config" / PALETTE_CONFIG_FILENAME;
 }
 
-void logInvalidConfigField(const std::filesystem::path& path, const char* field)
+float readFloat(const Kabuto::IJSON::Value& root, const char* field, float fallback, bool positive_only)
 {
-    ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Palette config '%s': invalid '%s', using default",
-                         path.string().c_str(), field);
+    const auto value = root.get<Kabuto::IJSON::TypeValue::FLOAT>(field);
+    if (!value)
+    {
+        return fallback;
+    }
+
+    const float number = value->getValue();
+    if (!std::isfinite(number) || (positive_only && number <= 0.0F))
+    {
+        return fallback;
+    }
+
+    return number;
 }
 
-float readFloat(const Json::Value& root, const char* field, float fallback, bool positive_only,
-                const std::filesystem::path& path)
+IRenderer::Color readColor(const Kabuto::IJSON::Value& root, const char* field, const IRenderer::Color& fallback)
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::STRING>(field);
+    if (!value)
     {
         return fallback;
     }
 
-    if (!value.isNumeric())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    constexpr double FLOAT_MAX = static_cast<double>(std::numeric_limits<float>::max());
-
-    const double number = value.asDouble();
-    if (!std::isfinite(number) || number > FLOAT_MAX || number < -FLOAT_MAX || (positive_only && number <= 0.0))
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return static_cast<float>(number);
+    const std::optional<IRenderer::Color> color = parseColor(value->getValue());
+    return color ? *color : fallback;
 }
 
-IRenderer::Color readColor(const Json::Value& root, const char* field, const IRenderer::Color& fallback,
-                           const std::filesystem::path& path)
+std::vector<IRenderer::Color> readSwatches(const Kabuto::IJSON::Value&          root,
+                                           const std::vector<IRenderer::Color>& fallback)
 {
-    const Json::Value& value = root[field];
-
-    if (value.isNull())
+    const auto value = root.get<Kabuto::IJSON::TypeValue::ARRAY>("swatches");
+    if (!value)
     {
         return fallback;
     }
 
-    if (!value.isString())
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    const std::optional<IRenderer::Color> color = parseColor(value.asString());
-    if (!color)
-    {
-        logInvalidConfigField(path, field);
-        return fallback;
-    }
-
-    return *color;
-}
-
-std::vector<IRenderer::Color> readSwatches(const Json::Value& root, const std::vector<IRenderer::Color>& fallback,
-                                           const std::filesystem::path& path)
-{
-    const Json::Value& value = root["swatches"];
-
-    if (value.isNull())
-    {
-        return fallback;
-    }
-
-    if (!value.isArray())
-    {
-        logInvalidConfigField(path, "swatches");
-        return fallback;
-    }
+    const Kabuto::IJSON::Value array = value->getValue();
 
     std::vector<IRenderer::Color> swatches;
-    swatches.reserve(value.size());
+    swatches.reserve(array.size());
 
-    for (Json::ArrayIndex index = 0; index < value.size(); ++index)
+    for (std::size_t index = 0; index < array.size(); ++index)
     {
-        const Json::Value& item = value[index];
-
-        const std::optional<IRenderer::Color> color = item.isString() ? parseColor(item.asString()) : std::nullopt;
-        if (!color)
+        const auto item = array[index];
+        if (!item)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                                 "Palette config '%s': invalid 'swatches[%u]', skipped", path.string().c_str(),
-                                 static_cast<unsigned>(index));
             continue;
         }
 
-        swatches.push_back(*color);
+        const auto text = item->get<Kabuto::IJSON::TypeValue::STRING>();
+        if (!text)
+        {
+            continue;
+        }
+
+        const std::optional<IRenderer::Color> color = parseColor(text->getValue());
+        if (color)
+        {
+            swatches.push_back(*color);
+        }
     }
 
-    if (swatches.empty())
+    return swatches.empty() ? fallback : swatches;
+}
+
+Kabuto::IJSON* queryJSON()
+{
+    Kabuto::IJSON* json = nullptr;
+    if (ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void**>(&json)) !=
+        ApplicationCore::Error::SUCCESS)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                             "Palette config '%s': 'swatches' is empty, using defaults", path.string().c_str());
-        return fallback;
+        return nullptr;
     }
-
-    return swatches;
+    return json;
 }
 
 PaletteConfig loadPaletteConfig(const std::filesystem::path& path)
 {
     PaletteConfig config;
 
-    std::ifstream file(path);
-    if (!file.is_open())
+    Kabuto::IJSON* json = queryJSON();
+    if (json == nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Palette config '%s' not found, using defaults",
-                             path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Palette config '%s': IJSON is not available, using defaults", path.string().c_str());
         return config;
     }
 
-    Json::CharReaderBuilder builder;
-    Json::Value             root;
-    std::string             errors;
-
-    if (!Json::parseFromStream(builder, file, &root, &errors) || !root.isObject())
+    const std::optional<Kabuto::IJSON::Value> root = json->parse(path.string());
+    if (!root)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Palette config '%s' is invalid (%s), using defaults",
-                             path.string().c_str(), errors.empty() ? "root is not an object" : errors.c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Palette config '%s' not found or invalid, using defaults", path.string().c_str());
         return config;
     }
 
-    config.left            = readFloat(root, "left", config.left, false, path);
-    config.top             = readFloat(root, "top", config.top, false, path);
-    config.width           = readFloat(root, "width", config.width, true, path);
-    config.switcher_height = readFloat(root, "switcher_height", config.switcher_height, true, path);
-    config.default_color   = readColor(root, "default_color", config.default_color, path);
-    config.swatches        = readSwatches(root, config.swatches, path);
+    config.left            = readFloat(*root, "left", config.left, false);
+    config.top             = readFloat(*root, "top", config.top, false);
+    config.width           = readFloat(*root, "width", config.width, true);
+    config.switcher_height = readFloat(*root, "switcher_height", config.switcher_height, true);
+    config.default_color   = readColor(*root, "default_color", config.default_color);
+    config.swatches        = readSwatches(*root, config.swatches);
 
     return config;
 }
@@ -273,7 +243,7 @@ CPalette::CPalette() : color_(DEFAULT_COLOR)
 {
 }
 
-IPalette::Color CPalette::color() const
+Common::IPalette::Color CPalette::color() const
 {
     return color_;
 }
@@ -283,7 +253,7 @@ void CPalette::setColor(const Color& new_color)
     color_ = new_color;
 }
 
-std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, IPalette& palette,
+std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, Common::IPalette& palette,
                                                               const PaletteConfig& config)
 {
     IUIFramework::SwitcherPoolDescription pool_description;
@@ -368,7 +338,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     }
 
     const ApplicationCore::Error error =
-        core.registerInterface(Kabuto::IID_PALETTE, static_cast<void*>(static_cast<Kabuto::IPalette*>(&palette)));
+        core.registerInterface(Common::IID_PALETTE, static_cast<void*>(static_cast<Common::IPalette*>(&palette)));
     if (error != ApplicationCore::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Failed to register IPalette: %s",

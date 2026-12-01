@@ -8,6 +8,7 @@
       "-Iinclude",
       "-I../../../SDK",
       "-I../../../",
+      "-I../../../Plugins/",
       "-I../Shapes",
       "-I../Palette",
       "-I../UIFW",
