@@ -8,7 +8,7 @@
 #include "Interfaces/IToolBar.hpp"
 #include "Interfaces/IToolManager.hpp"
 #include "Interfaces/Package.hpp"
-#include "Palette/IPalette.hpp"
+#include "Common/IPalette.hpp"
 #include "Shapes/EllipseShape.hpp"
 #include "UIFW/UIFW.hpp"
 
@@ -72,8 +72,8 @@ bool Ellipse::processEvent(const IInputPump::Event& event)
         Components::AComponent* color = nullptr;
         ellipse->queryComponent(Components::ID_COLOR, &color);
 
-        IPalette* palette = nullptr;
-        auto      error   = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void**>(&palette));
+        Common::IPalette* palette = nullptr;
+        auto      error   = ApplicationCore::instance().queryInterface(Common::IID_PALETTE, reinterpret_cast<void**>(&palette));
         assert(error == ApplicationCore::Error::SUCCESS);
 
         static_cast<Components::Color*>(color)->setColor(palette->color());
@@ -89,3 +89,10 @@ bool Ellipse::processEvent(const IInputPump::Event& event)
 
     return false;
 }
+
+void Ellipse::enable()
+{ }
+
+void Ellipse::disable()
+{ }
+

@@ -1,7 +1,7 @@
 #include "Palette.hpp"
 
 #include "Core/ApplicationCore.hpp"
-#include "IPalette.hpp"
+#include "Common/IPalette.hpp"
 #include "Interfaces/IDesktop.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
@@ -18,7 +18,7 @@ using namespace MartAlx;
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
     auto error =
-        ApplicationCore::instance().registerInterface(IID_PALETTE, reinterpret_cast<void*>(&Palette::instance()));
+        ApplicationCore::instance().registerInterface(Common::IID_PALETTE, reinterpret_cast<void*>(&Palette::instance()));
     if (error != ApplicationCore::Error::SUCCESS)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to register Palette: %s",
@@ -61,7 +61,7 @@ void Palette::setColor(const IRenderer::Color& color)
 void Palette::Node::presetColorButtonAction(const IRenderer::Color& preset_color)
 {
     IPalette* palette = nullptr;
-    auto      error   = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void**>(&palette));
+    auto      error   = ApplicationCore::instance().queryInterface(Common::IID_PALETTE, reinterpret_cast<void**>(&palette));
     assert(error == ApplicationCore::Error::SUCCESS);
 
     palette->setColor(preset_color);
@@ -74,7 +74,7 @@ void Palette::Node::customColorButtonAction()
     const auto set_color = [](const IRenderer::Color& new_color) -> void
     {
         IPalette* palette = nullptr;
-        auto      error   = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void**>(&palette));
+        auto      error   = ApplicationCore::instance().queryInterface(Common::IID_PALETTE, reinterpret_cast<void**>(&palette));
         assert(error == ApplicationCore::Error::SUCCESS);
 
         palette->setColor(new_color);
@@ -83,7 +83,7 @@ void Palette::Node::customColorButtonAction()
     const auto get_color = []() -> IRenderer::Color
     {
         IPalette* palette = nullptr;
-        auto      error   = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void**>(&palette));
+        auto      error   = ApplicationCore::instance().queryInterface(Common::IID_PALETTE, reinterpret_cast<void**>(&palette));
         assert(error == ApplicationCore::Error::SUCCESS);
 
         return palette->color();

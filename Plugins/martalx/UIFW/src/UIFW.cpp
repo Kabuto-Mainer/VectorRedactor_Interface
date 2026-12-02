@@ -3,7 +3,7 @@
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
-#include "Palette/IPalette.hpp"
+#include "Common/IPalette.hpp"
 #include "StatusBar/IStatusBar.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
@@ -253,8 +253,8 @@ ColorPreviewWindow::ColorPreviewWindow(const BoxF& box) : FramedWindow(box)
 void ColorPreviewWindow::render()
 {
     // ISSUE: non constant render
-    IPalette* palette = nullptr;
-    auto      error   = ApplicationCore::instance().queryInterface(IID_PALETTE, reinterpret_cast<void**>(&palette));
+    Common::IPalette* palette = nullptr;
+    auto      error   = ApplicationCore::instance().queryInterface(Common::IID_PALETTE, reinterpret_cast<void**>(&palette));
     assert(error == ApplicationCore::Error::SUCCESS);
 
     setBackground(palette->color());

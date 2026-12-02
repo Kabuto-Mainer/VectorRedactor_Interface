@@ -1,13 +1,13 @@
 #pragma once
 
-#include "IPalette.hpp"
+#include "Common/IPalette.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "UIFW/UIFW.hpp"
 
 namespace MartAlx
 {
 
-class Palette final : public IPalette
+class Palette final : public Common::IPalette
 {
 private:
     Palette();

@@ -66,14 +66,21 @@ ToolManager::Error ToolManager::removeTool([[maybe_unused]] ATool::ID tool_id)
 
 ToolManager::Error ToolManager::setActiveTool(ATool::ID tool_id)
 {
-    if (!tools_.contains(tool_id))
+    const auto tool = tools_.find(tool_id);
+    if (tool == tools_.end())
     {
         ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
                              "Attempt to set not existing tool with id = %d as active", tool_id);
         return Error::TOOL_NOT_FOUND;
     }
 
+    if(active_tool_.has_value())
+    {
+	    tools_.find(*active_tool_)->second->disable();
+    }
     active_tool_ = tool_id;
+    tool->second->enable();
+
     return Error::SUCCESS;
 }
 

@@ -45,3 +45,10 @@ bool Browse::processEvent([[maybe_unused]] const IInputPump::Event& event)
 {
     return false;
 }
+
+void Browse::enable()
+{ }
+
+void Browse::disable()
+{ }
+
