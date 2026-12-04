@@ -4,6 +4,7 @@
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Common/IPalette.hpp"
+//#include "kabuto/JSON/export/IJSON.hpp"
 #include "StatusBar/IStatusBar.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
@@ -14,6 +15,25 @@
 #include <memory>
 #include <string>
 #include <variant>
+
+constexpr auto CONFIG_FILENAME = "./MartAlx::UIFW.json";
+
+//namespace
+//{
+//	const struct Config
+//	{
+//		Config();
+//
+//
+//	} g_config;
+//
+//};
+
+// ISSUE: renderText returns textureID that can be rendered
+// using renderTexture
+// So, SDL renders text first to texture.
+// We can blend text with other textures,
+// we can keep it.
 
 using namespace MartAlx::UIFW;
 
@@ -66,8 +86,14 @@ void Icon::render(const BoxF& box) const
 
 Text::Text(const std::string& str /* = "" */, const IRenderer::Color& color /* = IRenderer::Color::BLACK*/)
 {
+    //Kabuto::IJSON *parser = nullptr;
+    //auto error = ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void **>(&parser));
+    //assert(error == ApplicationCore::Error::SUCCESS);
+
+    //auto config = parser->parse(CONFIG_FILENAME);
+
     IRenderer* renderer = nullptr;
-    auto       error    = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
+    auto error    = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
     assert(error == ApplicationCore::Error::SUCCESS);
 
     auto font = renderer->loadFont(FONT_FILENAME);

@@ -42,6 +42,7 @@ public:
 
 private:
     static constexpr auto FONT_FILENAME = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
+    IRenderer::TextFormat text_format_;
 
     IRenderer::FontID font_;
     std::string       str_;
