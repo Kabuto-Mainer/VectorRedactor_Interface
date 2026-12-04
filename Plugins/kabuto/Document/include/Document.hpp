@@ -5,6 +5,7 @@
 #include "Utils/Transformable.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/ICamera.hpp"
+#include "export/IDocumentObjects.hpp"
 #include "export/IHistory.hpp"
 
 #include <cstddef>
@@ -33,6 +34,9 @@ public:
     void addShape(std::unique_ptr<IDocument::TShape> shape);
     void removeShape(TObject::ID shape_id);
 
+    bool addObject(std::unique_ptr<TObject> object);
+    void removeObject(TObject::ID object_id);
+
     std::optional<TObject::ID> hitTest(const Vec2F& pos);
 
     void accept(IDocument::Visitor& visitor) const;
@@ -43,7 +47,7 @@ public:
     Vec2F mapGlobalToLocal(const Vec2F& pos) const override;
 }; // class TDocument
 
-class CDocument final : public IDocument, public ICamera
+class CDocument final : public IDocument, public ICamera, public Kabuto::IDocumentObjects
 {
 public:
     CDocument(const CDocument&)            = delete;
@@ -59,6 +63,9 @@ public:
     void addShape(std::unique_ptr<TShape> shape) override;
     void removeShape(TObject::ID shape_id) override;
 
+    bool addObject(std::unique_ptr<TObject> object) override;
+    void removeObject(TObject::ID object_id) override;
+
     std::optional<TObject::ID> hitTest(const Vec2F& pos) override;
     void                       accept(Visitor& visitor) const override;
 
@@ -72,6 +79,7 @@ public:
     void  reset() override;
 
     Vec2F mapGlobalToLocal(const Vec2F& pos) const override;
+    Vec2F mapLocalToGlobal(const Vec2F& pos) const override;
 
 private:
     CDocument();

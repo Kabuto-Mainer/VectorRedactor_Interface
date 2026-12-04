@@ -44,6 +44,9 @@ public:
     explicit PolygonShape(std::list<Vec2F> points = {});
     ~PolygonShape() override;
 
+    /** Replaces the polygon with points given in document coordinates. */
+    void setDocumentPoints(const std::list<Vec2F>& points);
+
     static std::unique_ptr<IDocument::TShape> loadFrom(std::istream& stream);
     void                                      saveTo(std::ostream& stream) const;
 
@@ -59,10 +62,7 @@ public:
     bool processEvent(const IInputPump::Event& event) override;
     void render() override;
 
-    /** Tessellated triangles of the filled polygon, built lazily. */
     const std::vector<Vertex>& vertex() const;
-
-    /** Inside test for the filled polygon, in local coordinates. */
     bool contains(const Vec2F& local_point) const;
 
 private:
@@ -76,8 +76,18 @@ private:
 
 /* ====================== Implementation ====================== */
 
-inline PolygonShape::PolygonShape(std::list<Vec2F> points) : PolygonComponent(std::move(points))
+inline PolygonShape::PolygonShape(std::list<Vec2F> points)
 {
+    setDocumentPoints(points);
+}
+
+inline void PolygonShape::setDocumentPoints(const std::list<Vec2F>& points)
+{
+    const NormalizedPoints normalized = normalizeDocPoints(points);
+
+    setPoints(normalized.local);
+    setTranslation(normalized.center);
+    setScaling(normalized.size);
 }
 
 inline std::unique_ptr<IDocument::TShape> PolygonShape::loadFrom(std::istream& stream)

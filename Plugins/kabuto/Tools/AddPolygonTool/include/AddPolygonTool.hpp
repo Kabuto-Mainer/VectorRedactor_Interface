@@ -3,13 +3,16 @@
 #include "Common/IPalette.hpp"
 #include "Interfaces/IDocument.hpp"
 #include "Interfaces/IInputPump.hpp"
+#include "Interfaces/IRenderer.hpp"
 #include "Interfaces/IToolManager.hpp"
+#include "PolygonDraftOverlay.hpp"
 #include "ShapeLookup.hpp"
 #include "ToolsConfig.hpp"
 #include "Utils/TObject.hpp"
 #include "Utils/Vec2F.hpp"
 #include "export/Components.hpp"
 #include "export/ICamera.hpp"
+#include "export/IDocumentObjects.hpp"
 #include "export/IHistory.hpp"
 #include "export/Polygon.hpp"
 #include "export/PolygonComponent.hpp"
@@ -38,9 +41,13 @@ namespace Tools
  * a double click or a click on the first vertex. Escape removes the draft and
  * Backspace removes the last vertex.
  *
- * Vertices are kept relative to their centre, while the centre is stored as
- * the shape translation, so scaling and rotation of the final shape behave the
- * same way as for the other shapes.
+ * The vertices and the rubber band to the cursor are drawn by a
+ * PolygonDraftOverlay object that lives in the document tree, so even the
+ * first two clicks are visible and the result can be judged while drawing.
+ *
+ * Vertices are kept in document coordinates; the draft PolygonShape normalizes
+ * them into its own transform, so scaling and rotation of the final shape
+ * behave the same way as for the other shapes.
  */
 class AddPolygonTool final : public IToolManager::ATool
 {
@@ -48,7 +55,8 @@ public:
     static constexpr IToolManager::ATool::ID ID = 1'324;
 
     AddPolygonTool(IDocument& document, IHistory& history, Common::IPalette& palette, ICamera& camera,
-                   AddPolygonSettings settings = {});
+                   IRenderer& renderer, IDocumentObjects& objects, AddPolygonSettings settings = {},
+                   OverlaySettings overlay_settings = {});
     ~AddPolygonTool() override = default;
 
     AddPolygonTool(const AddPolygonTool&)            = delete;
@@ -80,19 +88,30 @@ private:
     void rebuildDraft();
     void applyPaletteColor(IDocument::TShape& shape) const;
 
+    void showOverlay();
+    void hideOverlay();
+    void refreshOverlay();
+
     IDocument::TShape* draftShape();
-    Vec2F              pointsCenter() const;
     bool               isNearFirstPoint(const Vec2F& global_pos);
 
     IDocument&         document_;
     IHistory&          history_;
     Common::IPalette&  palette_;
     ICamera&           camera_;
+    IRenderer&         renderer_;
+    IDocumentObjects&  objects_;
     AddPolygonSettings settings_;
+    OverlaySettings    overlay_settings_;
 
     std::vector<Vec2F> points_;
 
     TObject::ID draft_id_ = 0;
+
+    TObject::ID          overlay_id_ = 0;
+    PolygonDraftOverlay* overlay_    = nullptr;
+
+    std::optional<Vec2F> cursor_global_;
 
     std::optional<Clock::time_point> last_click_time_;
     std::optional<Vec2F>             last_click_pos_;
@@ -102,8 +121,10 @@ private:
 /* ====================== Implementation ====================== */
 
 inline AddPolygonTool::AddPolygonTool(IDocument& document, IHistory& history, Common::IPalette& palette,
-                                      ICamera& camera, AddPolygonSettings settings) :
-    document_(document), history_(history), palette_(palette), camera_(camera), settings_(settings)
+                                      ICamera& camera, IRenderer& renderer, IDocumentObjects& objects,
+                                      AddPolygonSettings settings, OverlaySettings overlay_settings) :
+    document_(document), history_(history), palette_(palette), camera_(camera), renderer_(renderer),
+    objects_(objects), settings_(settings), overlay_settings_(overlay_settings)
 {
 }
 
@@ -160,8 +181,19 @@ inline bool AddPolygonTool::processMouse(const IInputPump::EventMouse& mouse)
             return finishPolygon();
 
         case MOTION:
+            if (points_.empty())
+            {
+                return false;
+            }
+
+            cursor_global_ = mouse.cursorPos();
+            if (overlay_ != nullptr)
+            {
+                overlay_->setCursor(cursor_global_);
+            }
+
             /* While a polygon is being drawn, the tool owns the canvas. */
-            return !points_.empty();
+            return true;
 
         default:
             return false;
@@ -205,6 +237,7 @@ inline bool AddPolygonTool::processKeyboard(const IInputPump::EventKeyboard& key
             points_.pop_back();
             last_added_global_.reset();
             rebuildDraft();
+            refreshOverlay();
             return true;
 
         default:
@@ -245,7 +278,9 @@ inline bool AddPolygonTool::addPoint(const Vec2F& global_pos)
 
     points_.push_back(camera_.mapGlobalToLocal(global_pos));
     last_added_global_ = global_pos;
+    cursor_global_     = global_pos;
     rebuildDraft();
+    refreshOverlay();
 
     return true;
 }
@@ -270,6 +305,9 @@ inline bool AddPolygonTool::finishPolygon()
     points_.clear();
     last_added_global_.reset();
 
+    hideOverlay();
+    cursor_global_.reset();
+
     history_.commit();
 
     return true;
@@ -278,7 +316,9 @@ inline bool AddPolygonTool::finishPolygon()
 inline void AddPolygonTool::cancelPolygon()
 {
     removeDraft();
+    hideOverlay();
     points_.clear();
+    cursor_global_.reset();
     last_click_time_.reset();
     last_click_pos_.reset();
     last_added_global_.reset();
@@ -302,19 +342,12 @@ inline void AddPolygonTool::rebuildDraft()
         return;
     }
 
-    const Vec2F center = pointsCenter();
-
-    std::list<Vec2F> local_points;
-    for (const Vec2F& point : points_)
-    {
-        local_points.push_back(point - center);
-    }
+    std::list<Vec2F> doc_points(points_.begin(), points_.end());
 
     IDocument::TShape* draft = draftShape();
     if (draft == nullptr)
     {
-        auto shape = std::make_unique<Shapes::PolygonShape>(std::move(local_points));
-        shape->setTranslation(center);
+        auto shape = std::make_unique<Shapes::PolygonShape>(std::move(doc_points));
         applyPaletteColor(*shape);
 
         IDocument::TShape* raw = shape.get();
@@ -324,21 +357,14 @@ inline void AddPolygonTool::rebuildDraft()
         return;
     }
 
-    IDocument::AShapeComponent* component = nullptr;
-    if (draft->queryComponent(Shapes::PolygonComponent::COID, &component) != IDocument::TShape::Error::SUCCESS ||
-        component == nullptr)
+    auto* polygon = dynamic_cast<Shapes::PolygonShape*>(draft);
+    if (polygon == nullptr)
     {
         removeDraft();
         return;
     }
 
-    if (!static_cast<Shapes::PolygonComponent*>(component)->setPoints(local_points))
-    {
-        removeDraft();
-        return;
-    }
-
-    draft->setTranslation(center);
+    polygon->setDocumentPoints(doc_points);
 }
 
 inline IDocument::TShape* AddPolygonTool::draftShape()
@@ -370,20 +396,50 @@ inline void AddPolygonTool::applyPaletteColor(IDocument::TShape& shape) const
     }
 }
 
-inline Vec2F AddPolygonTool::pointsCenter() const
+inline void AddPolygonTool::showOverlay()
+{
+    if (overlay_id_ != 0 || points_.empty())
+    {
+        return;
+    }
+
+    auto overlay = std::make_unique<PolygonDraftOverlay>(renderer_, overlay_settings_, settings_.close_distance);
+    overlay->setPoints(points_);
+    overlay->setCursor(cursor_global_);
+
+    PolygonDraftOverlay* raw = overlay.get();
+    if (!objects_.addObject(std::move(overlay)))
+    {
+        return;
+    }
+
+    overlay_id_ = raw->id();
+    overlay_    = raw;
+}
+
+inline void AddPolygonTool::hideOverlay()
+{
+    if (overlay_id_ != 0)
+    {
+        objects_.removeObject(overlay_id_);
+    }
+
+    overlay_id_ = 0;
+    overlay_    = nullptr;
+}
+
+inline void AddPolygonTool::refreshOverlay()
 {
     if (points_.empty())
     {
-        return {};
+        hideOverlay();
+        return;
     }
 
-    Vec2F center{};
-    for (const Vec2F& point : points_)
-    {
-        center += point;
-    }
-
-    return center / static_cast<float>(points_.size());
+    /* The overlay is re-added so that it stays above the draft polygon that
+       rebuildDraft() may have just inserted into the document. */
+    hideOverlay();
+    showOverlay();
 }
 
 inline bool AddPolygonTool::isNearFirstPoint(const Vec2F& global_pos)
@@ -394,7 +450,20 @@ inline bool AddPolygonTool::isNearFirstPoint(const Vec2F& global_pos)
         return false;
     }
 
-    const Vec2F first_global = draft->mapLocalToGlobal(points_.front() - pointsCenter());
+    IDocument::AShapeComponent* component = nullptr;
+    if (draft->queryComponent(Shapes::PolygonComponent::COID, &component) != IDocument::TShape::Error::SUCCESS ||
+        component == nullptr)
+    {
+        return false;
+    }
+
+    const std::list<Vec2F>& local_points = static_cast<Shapes::PolygonComponent*>(component)->points();
+    if (local_points.empty())
+    {
+        return false;
+    }
+
+    const Vec2F first_global = draft->mapLocalToGlobal(local_points.front());
 
     return (first_global - global_pos).len2() <= settings_.close_distance * settings_.close_distance;
 }

@@ -143,7 +143,8 @@ inline bool TextTool::finishEditing()
 
 inline void TextTool::recalculateBounds(Shapes::TextShape& shape)
 {
-    const int font_size = std::max(shape.getFormat().font_size, 1);
+    const int   font_size = std::max(shape.getFormat().font_size, 1);
+    const float padding   = std::max(shape.getFormat().padding, 0.0F);
 
     std::size_t line_count = 1;
     std::size_t max_chars  = 0;
@@ -168,9 +169,9 @@ inline void TextTool::recalculateBounds(Shapes::TextShape& shape)
     const float line_height = static_cast<float>(font_size) * settings_.line_spacing;
 
     const float desired_width =
-        std::max(settings_.min_width, static_cast<float>(max_chars) * char_width + 2.0F * settings_.padding);
+        std::max(settings_.min_width, static_cast<float>(max_chars) * char_width + 2.0F * padding);
     const float desired_height =
-        std::max(settings_.min_height, static_cast<float>(line_count) * line_height + 2.0F * settings_.padding);
+        std::max(settings_.min_height, static_cast<float>(line_count) * line_height + 2.0F * padding);
 
     const Vec2F old_top_left = shape.transform().transformPoint(Vec2F{-0.5F, -0.5F});
     shape.setScaling(Vec2F{desired_width, desired_height});
@@ -406,6 +407,7 @@ inline bool TextTool::processEvent(const IInputPump::Event& event)
 
     IRenderer::TextFormat format = shape->getFormat();
     format.font_size             = settings_.font_size;
+    format.padding               = std::max(settings_.padding, 0.0F);
     shape->setFormat(format);
 
     const Vec2F initial_size = shape->scaling();
@@ -430,11 +432,27 @@ inline void TextTool::render()
         return;
     }
 
-    const Matrix3F& transform = shape->transform();
-    const Vec2F     corner_1  = cameraToGlobal(camera_, transform.transformPoint(Vec2F{-0.5F, -0.5F}));
-    const Vec2F     corner_2  = cameraToGlobal(camera_, transform.transformPoint(Vec2F{+0.5F, -0.5F}));
-    const Vec2F     corner_3  = cameraToGlobal(camera_, transform.transformPoint(Vec2F{+0.5F, +0.5F}));
-    const Vec2F     corner_4  = cameraToGlobal(camera_, transform.transformPoint(Vec2F{-0.5F, +0.5F}));
+    const Matrix3F&              transform   = shape->transform();
+    const IRenderer::TextFormat& format      = shape->getFormat();
+    const float                  padding     = std::max(format.padding, 0.0F);
+    const float                  width       = std::abs(shape->scaling().x());
+    const float                  height      = std::abs(shape->scaling().y());
+    const float                  safe_width  = std::max(width, 1.0F);
+    const float                  safe_height = std::max(height, 1.0F);
+
+    /* The renderer draws the text inset by the format padding, so the guide must
+     * cover the text content area rather than the padded shape bounds. */
+    const float inset_x = std::min(padding / safe_width, 0.5F);
+    const float inset_y = std::min(padding / safe_height, 0.5F);
+    const float left    = -0.5F + inset_x;
+    const float right   = +0.5F - inset_x;
+    const float top     = -0.5F + inset_y;
+    const float bottom  = +0.5F - inset_y;
+
+    const Vec2F corner_1 = cameraToGlobal(camera_, transform.transformPoint(Vec2F{left, top}));
+    const Vec2F corner_2 = cameraToGlobal(camera_, transform.transformPoint(Vec2F{right, top}));
+    const Vec2F corner_3 = cameraToGlobal(camera_, transform.transformPoint(Vec2F{right, bottom}));
+    const Vec2F corner_4 = cameraToGlobal(camera_, transform.transformPoint(Vec2F{left, bottom}));
 
     const IRenderer::Color guide = IRenderer::Color::BLUE;
     renderer_.renderLine(guide, corner_1, corner_2);
@@ -444,9 +462,7 @@ inline void TextTool::render()
 
     const std::string& text   = shape->text();
     const std::size_t  caret  = std::min(caret_pos_, text.size());
-    const float        width  = std::abs(shape->scaling().x());
-    const float        height = std::abs(shape->scaling().y());
-    const int          font   = std::max(shape->getFormat().font_size, 1);
+    const int          font   = std::max(format.font_size, 1);
     const float        char_w = static_cast<float>(font) * settings_.char_width_factor;
     const float        line_h = static_cast<float>(font) * settings_.line_spacing;
 
@@ -465,13 +481,10 @@ inline void TextTool::render()
         }
     }
 
-    const float safe_width  = std::max(width, 1.0F);
-    const float safe_height = std::max(height, 1.0F);
-
     const float norm_x =
-        std::clamp(-0.5F + (settings_.padding + static_cast<float>(column) * char_w) / safe_width, -0.49F, 0.49F);
-    const float norm_y_1 = -0.5F + (settings_.padding + static_cast<float>(line_index) * line_h) / safe_height;
-    const float norm_y_2 = -0.5F + (settings_.padding + static_cast<float>(line_index + 1) * line_h) / safe_height;
+        std::clamp(-0.5F + (padding + static_cast<float>(column) * char_w) / safe_width, -0.49F, 0.49F);
+    const float norm_y_1 = -0.5F + (padding + static_cast<float>(line_index) * line_h) / safe_height;
+    const float norm_y_2 = -0.5F + (padding + static_cast<float>(line_index + 1) * line_h) / safe_height;
 
     const Vec2F caret_top    = cameraToGlobal(camera_, transform.transformPoint(Vec2F{norm_x, norm_y_1}));
     const Vec2F caret_bottom = cameraToGlobal(camera_, transform.transformPoint(Vec2F{norm_x, norm_y_2}));

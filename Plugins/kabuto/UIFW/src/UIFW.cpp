@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +41,11 @@ constexpr uint8_t OPAQUE_ALPHA      = 255;
 constexpr float   CHANNEL_MAX       = 255.0F;
 constexpr float   NO_ANGLE          = 0.0F;
 constexpr char    CONFIG_FILENAME[] = "UIFW.json";
+
+constexpr float SCROLLBAR_BUTTON_STEP     = 0.1F;
+constexpr float SCROLLBAR_MIN_BUTTON_SIDE = 4.0F;
+constexpr auto  SCROLLBAR_REPEAT_DELAY    = std::chrono::milliseconds(400);
+constexpr auto  SCROLLBAR_REPEAT_INTERVAL = std::chrono::milliseconds(60);
 
 constexpr char DEFAULT_THEME_NAME[] = "default";
 
@@ -1292,21 +1298,24 @@ class SwitcherObject final : public IUIFramework::Switcher
 {
 public:
     SwitcherObject(const RenderContext& context, const BoxF& bounds, std::optional<std::string> text,
-                   std::optional<IRenderer::TextureID> icon, IUIFramework::Role role, IUIFramework::Action on_active,
-                   IUIFramework::Action on_deactive);
+                   std::optional<IRenderer::TextureID> icon, std::optional<IRenderer::Color> fill,
+                   IUIFramework::Role role, IUIFramework::Action on_active, IUIFramework::Action on_deactive);
 
     bool processEvent(const IInputPump::Event& event) override;
 
     void render() override;
 
-    bool isActive() const;
-    void activate();
-    void deactivate();
+    bool isActive() const override;
+    void setActive(bool active) override;
+    void deactivate() override;
 
 private:
+    void activate();
+
     const RenderContext&                context_;
     std::optional<std::string>          text_;
     std::optional<IRenderer::TextureID> icon_;
+    std::optional<IRenderer::Color>     fill_;
     IUIFramework::Role                  role_;
     IUIFramework::Action                on_active_;
     IUIFramework::Action                on_deactive_;
@@ -1319,9 +1328,12 @@ class SwitcherPoolObject final : public IUIFramework::SwitcherPool
 {
 public:
     SwitcherPoolObject(const RenderContext& context, const Vec2F& min_point, const Vec2F& size,
-                       IUIFramework::Direction direction, IUIFramework::Role role);
+                       IUIFramework::Direction direction, IUIFramework::Role role, float gap, bool fixed);
 
     void add(std::unique_ptr<IUIFramework::Switcher> switcher) override;
+
+    void setFixed(bool fixed) override;
+    bool isFixed() const override;
 
     bool processEvent(const IInputPump::Event& event) override;
 
@@ -1335,13 +1347,16 @@ private:
     const RenderContext&    context_;
     IUIFramework::Direction direction_;
     IUIFramework::Role      role_;
+    float                   gap_;
+    bool                    fixed_;
     DragState               drag_;
 };
 
 inline SwitcherObject::SwitcherObject(const RenderContext& context, const BoxF& bounds, std::optional<std::string> text,
-                                      std::optional<IRenderer::TextureID> icon, IUIFramework::Role role,
-                                      IUIFramework::Action on_active, IUIFramework::Action on_deactive) :
-    context_(context), text_(std::move(text)), icon_(icon), role_(role), on_active_(std::move(on_active)),
+                                      std::optional<IRenderer::TextureID> icon, std::optional<IRenderer::Color> fill,
+                                      IUIFramework::Role role, IUIFramework::Action on_active,
+                                      IUIFramework::Action on_deactive) :
+    context_(context), text_(std::move(text)), icon_(icon), fill_(fill), role_(role), on_active_(std::move(on_active)),
     on_deactive_(std::move(on_deactive))
 {
     setBox(fitToText(bounds, text_, icon_.has_value(), *context_.style));
@@ -1394,6 +1409,15 @@ inline void SwitcherObject::render()
     const IRenderer::Color idle    = active_ ? palette.base : palette.surface;
     const IRenderer::Color text    = active_ ? palette.text : palette.surface_text;
     const IRenderer::Color border  = active_ ? context_.theme->accent : palette.border;
+
+    if (fill_)
+    {
+        drawPanel(renderer, *fill_, border, bounds);
+        drawControlContent(renderer, context_, icon_, text_,
+                           contrastOf(*fill_, context_.style->palette.lightness_threshold), bounds);
+        return;
+    }
+
     drawPanel(renderer, press_.background(idle, palette), border, bounds);
     drawControlContent(renderer, context_, icon_, text_, text, bounds);
 }
@@ -1401,6 +1425,17 @@ inline void SwitcherObject::render()
 inline bool SwitcherObject::isActive() const
 {
     return active_;
+}
+
+inline void SwitcherObject::setActive(bool active)
+{
+    if (active)
+    {
+        activate();
+        return;
+    }
+
+    deactivate();
 }
 
 inline void SwitcherObject::activate()
@@ -1424,8 +1459,9 @@ inline void SwitcherObject::deactivate()
 }
 
 inline SwitcherPoolObject::SwitcherPoolObject(const RenderContext& context, const Vec2F& min_point, const Vec2F& size,
-                                              IUIFramework::Direction direction, IUIFramework::Role role) :
-    context_(context), direction_(direction), role_(role)
+                                              IUIFramework::Direction direction, IUIFramework::Role role, float gap,
+                                              bool fixed) :
+    context_(context), direction_(direction), role_(role), gap_(gap), fixed_(fixed)
 {
     setBox(makeBox(min_point, size));
 }
@@ -1436,14 +1472,28 @@ inline void SwitcherPoolObject::add(std::unique_ptr<IUIFramework::Switcher> swit
     relayout();
 }
 
+inline void SwitcherPoolObject::setFixed(bool fixed)
+{
+    fixed_ = fixed;
+    if (fixed_)
+    {
+        drag_.dragging = false;
+    }
+}
+
+inline bool SwitcherPoolObject::isFixed() const
+{
+    return fixed_;
+}
+
 inline void SwitcherPoolObject::relayout()
 {
-    setBox(layoutPool(children(), box(), direction_, context_.style->pool_gap));
+    setBox(layoutPool(children(), box(), direction_, gap_));
 }
 
 inline bool SwitcherPoolObject::processEvent(const IInputPump::Event& event)
 {
-    if (processDrag(*this, drag_, event))
+    if (!fixed_ && processDrag(*this, drag_, event))
     {
         return true;
     }
@@ -1451,7 +1501,7 @@ inline bool SwitcherPoolObject::processEvent(const IInputPump::Event& event)
     relayout();
 
     const BoxF bounds = globalBounds(*this);
-    if (startDrag(*this, drag_, event, bounds, context_.style->pool_drag_edge))
+    if (!fixed_ && startDrag(*this, drag_, event, bounds, context_.style->pool_drag_edge))
     {
         return true;
     }
@@ -1461,7 +1511,7 @@ inline bool SwitcherPoolObject::processEvent(const IInputPump::Event& event)
         return true;
     }
 
-    return startDrag(*this, drag_, event, bounds);
+    return !fixed_ && startDrag(*this, drag_, event, bounds);
 }
 
 inline void SwitcherPoolObject::render()
@@ -1494,16 +1544,19 @@ inline void SwitcherPoolObject::select(SwitcherObject& target)
             switcher->deactivate();
         }
     }
-    target.activate();
+    target.setActive(true);
 }
 
 class ButtonPoolObject final : public IUIFramework::ButtonPool
 {
 public:
     ButtonPoolObject(const RenderContext& context, const Vec2F& min_point, const Vec2F& size,
-                     IUIFramework::Direction direction, IUIFramework::Role role);
+                     IUIFramework::Direction direction, IUIFramework::Role role, float gap, bool fixed);
 
     void add(std::unique_ptr<IUIFramework::Button> button) override;
+
+    void setFixed(bool fixed) override;
+    bool isFixed() const override;
 
     bool processEvent(const IInputPump::Event& event) override;
 
@@ -1515,12 +1568,15 @@ private:
     const RenderContext&    context_;
     IUIFramework::Direction direction_;
     IUIFramework::Role      role_;
+    float                   gap_;
+    bool                    fixed_;
     DragState               drag_;
 };
 
 inline ButtonPoolObject::ButtonPoolObject(const RenderContext& context, const Vec2F& min_point, const Vec2F& size,
-                                          IUIFramework::Direction direction, IUIFramework::Role role) :
-    context_(context), direction_(direction), role_(role)
+                                          IUIFramework::Direction direction, IUIFramework::Role role, float gap,
+                                          bool fixed) :
+    context_(context), direction_(direction), role_(role), gap_(gap), fixed_(fixed)
 {
     setBox(makeBox(min_point, size));
 }
@@ -1531,14 +1587,28 @@ inline void ButtonPoolObject::add(std::unique_ptr<IUIFramework::Button> button)
     relayout();
 }
 
+inline void ButtonPoolObject::setFixed(bool fixed)
+{
+    fixed_ = fixed;
+    if (fixed_)
+    {
+        drag_.dragging = false;
+    }
+}
+
+inline bool ButtonPoolObject::isFixed() const
+{
+    return fixed_;
+}
+
 inline void ButtonPoolObject::relayout()
 {
-    setBox(layoutPool(children(), box(), direction_, context_.style->pool_gap));
+    setBox(layoutPool(children(), box(), direction_, gap_));
 }
 
 inline bool ButtonPoolObject::processEvent(const IInputPump::Event& event)
 {
-    if (processDrag(*this, drag_, event))
+    if (!fixed_ && processDrag(*this, drag_, event))
     {
         return true;
     }
@@ -1546,7 +1616,7 @@ inline bool ButtonPoolObject::processEvent(const IInputPump::Event& event)
     relayout();
 
     const BoxF bounds = globalBounds(*this);
-    if (startDrag(*this, drag_, event, bounds, context_.style->pool_drag_edge))
+    if (!fixed_ && startDrag(*this, drag_, event, bounds, context_.style->pool_drag_edge))
     {
         return true;
     }
@@ -1556,7 +1626,7 @@ inline bool ButtonPoolObject::processEvent(const IInputPump::Event& event)
         return true;
     }
 
-    return startDrag(*this, drag_, event, bounds);
+    return !fixed_ && startDrag(*this, drag_, event, bounds);
 }
 
 inline void ButtonPoolObject::render()
@@ -1738,13 +1808,20 @@ class WindowMenuObject final : public IUIFramework::WindowMenu
 public:
     WindowMenuObject(const RenderContext& context, const BoxF& bounds, std::optional<std::string> label,
                      IUIFramework::Role role, std::optional<IUIFramework::EventHandler> on_event,
-                     std::optional<IUIFramework::Action> on_close);
+                     std::optional<IUIFramework::Action> on_close, bool fixed);
 
     void add(std::unique_ptr<IUIFramework::Button> button) override;
     void add(std::unique_ptr<IUIFramework::Switcher> switcher) override;
     void add(std::unique_ptr<IUIFramework::ContextMenu> menu) override;
     void add(std::unique_ptr<IUIFramework::ButtonPool> pool) override;
     void add(std::unique_ptr<IUIFramework::SwitcherPool> pool) override;
+    void add(std::unique_ptr<TWidget> widget) override;
+
+    void setLabel(const std::string& label) override;
+    BoxF contentBox() const override;
+
+    void setFixed(bool fixed) override;
+    bool isFixed() const override;
 
     bool processEvent(const IInputPump::Event& event) override;
 
@@ -1759,14 +1836,15 @@ private:
     std::optional<IUIFramework::EventHandler> on_event_;
     ButtonObject*                             close_button_ = nullptr;
     Vec2F                                     close_size_;
+    bool                                      fixed_;
     DragState                                 drag_;
 };
 
 inline WindowMenuObject::WindowMenuObject(const RenderContext& context, const BoxF& bounds,
                                           std::optional<std::string> label, IUIFramework::Role role,
                                           std::optional<IUIFramework::EventHandler> on_event,
-                                          std::optional<IUIFramework::Action>       on_close) :
-    context_(context), label_(std::move(label)), role_(role), on_event_(std::move(on_event))
+                                          std::optional<IUIFramework::Action> on_close, bool fixed) :
+    context_(context), label_(std::move(label)), role_(role), on_event_(std::move(on_event)), fixed_(fixed)
 {
     setBox(bounds);
 
@@ -1828,9 +1906,40 @@ inline void WindowMenuObject::add(std::unique_ptr<IUIFramework::SwitcherPool> po
     addChild(std::move(pool));
 }
 
+inline void WindowMenuObject::add(std::unique_ptr<TWidget> widget)
+{
+    addChild(std::move(widget));
+}
+
+inline void WindowMenuObject::setLabel(const std::string& label)
+{
+    label_ = label;
+}
+
+inline BoxF WindowMenuObject::contentBox() const
+{
+    const Vec2F size = box().size();
+    return makeBox(Vec2F(0.0F, context_.style->header_height),
+                   Vec2F(size.x(), std::max(0.0F, size.y() - context_.style->header_height)));
+}
+
+inline void WindowMenuObject::setFixed(bool fixed)
+{
+    fixed_ = fixed;
+    if (fixed_)
+    {
+        drag_.dragging = false;
+    }
+}
+
+inline bool WindowMenuObject::isFixed() const
+{
+    return fixed_;
+}
+
 inline bool WindowMenuObject::processEvent(const IInputPump::Event& event)
 {
-    if (processDrag(*this, drag_, event))
+    if (!fixed_ && processDrag(*this, drag_, event))
     {
         return true;
     }
@@ -1845,6 +1954,11 @@ inline bool WindowMenuObject::processEvent(const IInputPump::Event& event)
     if (processEventChildren(event))
     {
         return true;
+    }
+
+    if (fixed_)
+    {
+        return false;
     }
 
     const BoxF window = globalBounds(*this);
@@ -2608,6 +2722,9 @@ public:
         {
             drag_.dragging = false;
             press_.reset();
+            start_press_.reset();
+            end_press_.reset();
+            stopHold();
         }
         enabled_ = enabled;
     }
@@ -2618,46 +2735,200 @@ public:
     }
 
 private:
+    bool  showButtons() const;
+    float buttonSide() const;
+    BoxF  trackBox() const;
+    BoxF  startButtonBox() const;
+    BoxF  endButtonBox() const;
+
+    float thumbTravel() const;
+    bool  canStepBackward() const;
+    bool  canStepForward() const;
+    void  beginHold(bool forward);
+    void  stopHold();
+    void  tickHold();
+
+    void renderChevron(IRenderer* renderer, const BoxF& box, const IRenderer::Color& color, bool forward) const;
+
     BoxF thumbBox() const;
     void setValueFromCursor(const Vec2F& cursor);
     void setThumbFromCursor(const Vec2F& cursor);
 
-    const RenderContext&       context_;
-    IUIFramework::Direction    direction_;
-    float                      value_         = 0.0F;
-    float                      visible_range_ = 1.0F;
-    IUIFramework::Role         role_;
-    std::function<void(float)> on_change_;
-    PressTracker               press_;
-    DragState                  drag_;
-    Vec2F                      drag_offset_;
-    bool                       enabled_ = true;
-    TObject*                   parent_  = nullptr;
+    const RenderContext&                  context_;
+    IUIFramework::Direction               direction_;
+    float                                 value_         = 0.0F;
+    float                                 visible_range_ = 1.0F;
+    IUIFramework::Role                    role_;
+    std::function<void(float)>            on_change_;
+    PressTracker                          press_;
+    PressTracker                          start_press_;
+    PressTracker                          end_press_;
+    DragState                             drag_;
+    Vec2F                                 drag_offset_;
+    bool                                  start_held_ = false;
+    bool                                  end_held_   = false;
+    std::chrono::steady_clock::time_point next_repeat_{};
+    bool                                  enabled_ = true;
+    TObject*                              parent_  = nullptr;
 };
+
+inline float ScrollBarObject::buttonSide() const
+{
+    const BoxF  bounds   = globalBounds(*this);
+    const bool  vertical = direction_ == IUIFramework::Direction::VERTICAL;
+    const float main     = vertical ? bounds.size().y() : bounds.size().x();
+    const float cross    = vertical ? bounds.size().x() : bounds.size().y();
+    if (main <= 0.0F || cross <= 0.0F)
+    {
+        return 0.0F;
+    }
+    return std::min(cross, main / 3.0F);
+}
+
+inline bool ScrollBarObject::showButtons() const
+{
+    return buttonSide() >= SCROLLBAR_MIN_BUTTON_SIDE;
+}
+
+inline BoxF ScrollBarObject::trackBox() const
+{
+    const BoxF bounds = globalBounds(*this);
+    if (!showButtons())
+    {
+        return bounds;
+    }
+
+    const float side = buttonSide();
+    if (direction_ == IUIFramework::Direction::VERTICAL)
+    {
+        return BoxF(bounds.left(), bounds.top() + side, bounds.right(), bounds.bottom() - side);
+    }
+    return BoxF(bounds.left() + side, bounds.top(), bounds.right() - side, bounds.bottom());
+}
+
+inline BoxF ScrollBarObject::startButtonBox() const
+{
+    const BoxF  bounds = globalBounds(*this);
+    const float side   = buttonSide();
+    if (direction_ == IUIFramework::Direction::VERTICAL)
+    {
+        return BoxF(bounds.left(), bounds.top(), bounds.right(), bounds.top() + side);
+    }
+    return BoxF(bounds.left(), bounds.top(), bounds.left() + side, bounds.bottom());
+}
+
+inline BoxF ScrollBarObject::endButtonBox() const
+{
+    const BoxF  bounds = globalBounds(*this);
+    const float side   = buttonSide();
+    if (direction_ == IUIFramework::Direction::VERTICAL)
+    {
+        return BoxF(bounds.left(), bounds.bottom() - side, bounds.right(), bounds.bottom());
+    }
+    return BoxF(bounds.right() - side, bounds.top(), bounds.right(), bounds.bottom());
+}
 
 inline BoxF ScrollBarObject::thumbBox() const
 {
-    const BoxF  bounds    = globalBounds(*this);
+    const BoxF  track     = trackBox();
     const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
-    const float track_len = vertical ? bounds.size().y() : bounds.size().x();
+    const float track_len = vertical ? track.size().y() : track.size().x();
     const float min_thumb = context_.style->scrollbar_min_thumb;
-    const float range     = visible_range_;
-    const float thumb_len = std::clamp(track_len * range, std::min(min_thumb, track_len), track_len);
+    const float thumb_len = std::clamp(track_len * visible_range_, std::min(min_thumb, track_len), track_len);
     const float travel    = track_len - thumb_len;
     const float offset    = value_ * travel;
 
     if (vertical)
     {
-        return makeBox(Vec2F(bounds.left(), bounds.top() + offset), Vec2F(bounds.size().x(), thumb_len));
+        return makeBox(Vec2F(track.left(), track.top() + offset), Vec2F(track.size().x(), thumb_len));
     }
-    return makeBox(Vec2F(bounds.left() + offset, bounds.top()), Vec2F(thumb_len, bounds.size().y()));
+    return makeBox(Vec2F(track.left() + offset, track.top()), Vec2F(thumb_len, track.size().y()));
+}
+
+inline float ScrollBarObject::thumbTravel() const
+{
+    const BoxF  track     = trackBox();
+    const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
+    const float track_len = vertical ? track.size().y() : track.size().x();
+    const BoxF  thumb     = thumbBox();
+    const float thumb_len = vertical ? thumb.size().y() : thumb.size().x();
+    return std::max(0.0F, track_len - thumb_len);
+}
+
+inline bool ScrollBarObject::canStepBackward() const
+{
+    return enabled_ && value_ > 0.0F && thumbTravel() > 0.0F;
+}
+
+inline bool ScrollBarObject::canStepForward() const
+{
+    return enabled_ && value_ < 1.0F && thumbTravel() > 0.0F;
+}
+
+inline void ScrollBarObject::beginHold(bool forward)
+{
+    start_held_  = !forward;
+    end_held_    = forward;
+    next_repeat_ = std::chrono::steady_clock::now() + SCROLLBAR_REPEAT_DELAY;
+
+    if (forward)
+    {
+        if (canStepForward())
+        {
+            setValue(value_ + SCROLLBAR_BUTTON_STEP);
+        }
+        return;
+    }
+
+    if (canStepBackward())
+    {
+        setValue(value_ - SCROLLBAR_BUTTON_STEP);
+    }
+}
+
+inline void ScrollBarObject::stopHold()
+{
+    start_held_ = false;
+    end_held_   = false;
+}
+
+inline void ScrollBarObject::tickHold()
+{
+    if (!enabled_ || (!start_held_ && !end_held_))
+    {
+        return;
+    }
+    if (!showButtons())
+    {
+        stopHold();
+        return;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    if (now < next_repeat_)
+    {
+        return;
+    }
+    next_repeat_ = now + SCROLLBAR_REPEAT_INTERVAL;
+
+    if (start_held_)
+    {
+        if (canStepBackward())
+        {
+            setValue(value_ - SCROLLBAR_BUTTON_STEP);
+        }
+    }
+    else if (canStepForward())
+    {
+        setValue(value_ + SCROLLBAR_BUTTON_STEP);
+    }
 }
 
 inline void ScrollBarObject::setValueFromCursor(const Vec2F& cursor)
 {
-    const BoxF  bounds    = globalBounds(*this);
+    const BoxF  track     = trackBox();
     const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
-    const float track_len = vertical ? bounds.size().y() : bounds.size().x();
+    const float track_len = vertical ? track.size().y() : track.size().x();
     if (track_len <= 0.0F)
     {
         return;
@@ -2666,7 +2937,7 @@ inline void ScrollBarObject::setValueFromCursor(const Vec2F& cursor)
     const BoxF  thumb     = thumbBox();
     const float thumb_len = vertical ? thumb.size().y() : thumb.size().x();
     const float travel    = track_len - thumb_len;
-    const float position  = vertical ? (cursor.y() - bounds.top()) : (cursor.x() - bounds.left());
+    const float position  = vertical ? (cursor.y() - track.top()) : (cursor.x() - track.left());
     if (travel <= 0.0F)
     {
         return;
@@ -2677,9 +2948,9 @@ inline void ScrollBarObject::setValueFromCursor(const Vec2F& cursor)
 
 inline void ScrollBarObject::setThumbFromCursor(const Vec2F& cursor)
 {
-    const BoxF  bounds    = globalBounds(*this);
+    const BoxF  track     = trackBox();
     const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
-    const float track_len = vertical ? bounds.size().y() : bounds.size().x();
+    const float track_len = vertical ? track.size().y() : track.size().x();
 
     const BoxF  thumb     = thumbBox();
     const float thumb_len = vertical ? thumb.size().y() : thumb.size().x();
@@ -2689,7 +2960,7 @@ inline void ScrollBarObject::setThumbFromCursor(const Vec2F& cursor)
         return;
     }
 
-    const float position = vertical ? (cursor.y() - bounds.top()) : (cursor.x() - bounds.left());
+    const float position = vertical ? (cursor.y() - track.top()) : (cursor.x() - track.left());
     setValue(position / travel);
 }
 
@@ -2699,20 +2970,33 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
     {
         parent_ = parent();
         press_.reset();
+        start_press_.reset();
+        end_press_.reset();
+        stopHold();
     }
+
+    tickHold();
+
     if (!enabled_ && !drag_.dragging)
     {
+        stopHold();
         return false;
     }
 
     if (const IInputPump::EventKeyboard* key = asKeyboard(event))
     {
-        if (drag_.dragging &&
-            key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
+        if (key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
             key->key() == IInputPump::EventKeyboard::Key::ESC)
         {
+            if (!drag_.dragging && !start_held_ && !end_held_)
+            {
+                return false;
+            }
             drag_.dragging = false;
             press_.reset();
+            start_press_.reset();
+            end_press_.reset();
+            stopHold();
             return true;
         }
         return false;
@@ -2725,7 +3009,17 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
     }
 
     const BoxF bounds = globalBounds(*this);
-    press_.process(bounds, event);
+    const BoxF track  = trackBox();
+    const bool show   = showButtons();
+    const BoxF start  = show ? startButtonBox() : BoxF();
+    const BoxF end    = show ? endButtonBox() : BoxF();
+
+    press_.process(track, event);
+    if (show)
+    {
+        start_press_.process(start, event);
+        end_press_.process(end, event);
+    }
 
     switch (mouse->type())
     {
@@ -2739,7 +3033,17 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
             return true;
 
         case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
-            if (bounds.contains(mouse->cursorPos()))
+            if (show && start.contains(mouse->cursorPos()))
+            {
+                beginHold(false);
+                return true;
+            }
+            if (show && end.contains(mouse->cursorPos()))
+            {
+                beginHold(true);
+                return true;
+            }
+            if (track.contains(mouse->cursorPos()))
             {
                 const BoxF thumb = thumbBox();
                 if (thumb.contains(mouse->cursorPos()))
@@ -2770,6 +3074,7 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
             return false;
 
         case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+            stopHold();
             if (!drag_.dragging)
             {
                 return false;
@@ -2779,33 +3084,88 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
 
         case IInputPump::EventMouse::Type::RIGHT_BUTTON_PRESSING:
         case IInputPump::EventMouse::Type::MIDDLE_BUTTON_PRESSING:
-            if (!drag_.dragging)
+        {
+            const bool holding = start_held_ || end_held_;
+            stopHold();
+            if (!drag_.dragging && !holding)
             {
                 return false;
             }
             drag_.dragging = false;
             press_.reset();
+            start_press_.reset();
+            end_press_.reset();
             return true;
+        }
 
         default:
             return false;
     }
 }
 
-inline void ScrollBarObject::render()
+inline void ScrollBarObject::renderChevron(IRenderer* renderer, const BoxF& box, const IRenderer::Color& color,
+                                           bool forward) const
 {
-    IRenderer* renderer = acquireRenderer(context_);
-    if (!renderer)
+    const float side = std::min(box.size().x(), box.size().y());
+    if (side <= 0.0F)
     {
         return;
     }
 
-    const Palette          palette  = context_.theme->palette(role_);
-    const BoxF             bounds   = globalBounds(*this);
-    const IRenderer::Color disabled = mix(palette.border, palette.text, 0.35F);
-    const IRenderer::Color thumb    = enabled_ ? context_.theme->accent : disabled;
-    drawPanel(renderer, palette.surface, palette.border, bounds);
-    drawPanel(renderer, thumb, enabled_ ? palette.text : palette.border, thumbBox());
+    const BoxF inner = insetBox(box, side * 0.3F);
+    if (inner.size().x() <= 0.0F || inner.size().y() <= 0.0F)
+    {
+        return;
+    }
+
+    Vec2F first;
+    Vec2F middle;
+    Vec2F last;
+    if (direction_ == IUIFramework::Direction::VERTICAL)
+    {
+        first  = Vec2F(inner.left(), inner.center().y());
+        middle = Vec2F(inner.center().x(), forward ? inner.bottom() : inner.top());
+        last   = Vec2F(inner.right(), inner.center().y());
+    }
+    else
+    {
+        first  = Vec2F(inner.center().x(), inner.top());
+        middle = Vec2F(forward ? inner.right() : inner.left(), inner.center().y());
+        last   = Vec2F(inner.center().x(), inner.bottom());
+    }
+
+    renderer->renderLine(color, first, middle);
+    renderer->renderLine(color, middle, last);
+}
+
+inline void ScrollBarObject::render()
+{
+    IRenderer* renderer = acquireRenderer(context_);
+    if (renderer)
+    {
+        const Palette          palette  = context_.theme->palette(role_);
+        const BoxF             bounds   = globalBounds(*this);
+        const IRenderer::Color disabled = mix(palette.border, palette.text, 0.35F);
+        const IRenderer::Color thumb    = enabled_ ? context_.theme->accent : disabled;
+
+        drawPanel(renderer, palette.surface, palette.border, bounds);
+
+        if (showButtons())
+        {
+            const BoxF start = startButtonBox();
+            const BoxF end   = endButtonBox();
+            drawPanel(renderer, start_press_.background(palette.base, palette), palette.border, start);
+            drawPanel(renderer, end_press_.background(palette.base, palette), palette.border, end);
+            renderChevron(renderer, start, canStepBackward() ? palette.text : disabled, false);
+            renderChevron(renderer, end, canStepForward() ? palette.text : disabled, true);
+        }
+
+        drawPanel(renderer, thumb, enabled_ ? palette.text : palette.border, thumbBox());
+    }
+
+    /* TObject has no update tick, but ApplicationCore renders every frame.
+     * Keep the held arrow moving even when the mouse is not generating events. */
+    tickHold();
 }
 
 class SliderObject final : public IUIFramework::Slider
@@ -3517,7 +3877,7 @@ inline std::unique_ptr<IUIFramework::Button> UIWi::create(ButtonDescription& des
 inline std::unique_ptr<IUIFramework::Switcher> UIWi::create(SwitcherDescription& description)
 {
     return std::make_unique<SwitcherObject>(context_, description.box, std::move(description.text),
-                                            loadIcon(description.icon), description.role,
+                                            loadIcon(description.icon), description.fill, description.role,
                                             std::move(description.on_active), std::move(description.on_deactive));
 }
 
@@ -3530,19 +3890,21 @@ inline std::unique_ptr<IUIFramework::ContextMenu> UIWi::create(ContextMenuDescri
 inline std::unique_ptr<IUIFramework::ButtonPool> UIWi::create(ButtonPoolDescription& description)
 {
     return std::make_unique<ButtonPoolObject>(context_, description.min_point, description.size, description.direction,
-                                              description.role);
+                                              description.role, description.gap, description.fixed);
 }
 
 inline std::unique_ptr<IUIFramework::SwitcherPool> UIWi::create(SwitcherPoolDescription& description)
 {
     return std::make_unique<SwitcherPoolObject>(context_, description.min_point, description.size,
-                                                description.direction, description.role);
+                                                description.direction, description.role, description.gap,
+                                                description.fixed);
 }
 
 inline std::unique_ptr<IUIFramework::WindowMenu> UIWi::create(WindowMenuDescription& description)
 {
     return std::make_unique<WindowMenuObject>(context_, description.box, std::move(description.label), description.role,
-                                              std::move(description.on_event), std::move(description.on_close));
+                                              std::move(description.on_event), std::move(description.on_close),
+                                              description.fixed);
 }
 
 inline std::unique_ptr<IUIFramework::Label> UIWi::create(LabelDescription& description)

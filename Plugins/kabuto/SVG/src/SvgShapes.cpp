@@ -939,7 +939,7 @@ bool applyTransform(const SvgElement& element, IDocument::TShape& shape)
         return false;
     }
 
-    shape.setTransform(transform);
+    shape.setTransform(transform * shape.transform());
     return true;
 }
 

@@ -13,12 +13,13 @@ namespace Tools
 {
 
 /**
- * The camera stores only the view scale and shift, so a document point is
- * mapped to the screen exactly as the document node does it: shift + scale * p.
+ * The camera maps document coordinates to the screen. It includes the offset
+ * of the document view inside the window, so the result matches exactly where
+ * shapes are painted and is the inverse of cameraToLocal().
  */
 inline Vec2F cameraToGlobal(const ICamera& camera, const Vec2F& doc_pos)
 {
-    return camera.shift() + doc_pos.cwiseProduct(camera.scale());
+    return camera.mapLocalToGlobal(doc_pos);
 }
 
 inline Vec2F cameraToLocal(const ICamera& camera, const Vec2F& global_pos)

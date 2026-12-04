@@ -1,8 +1,11 @@
 {
-    "left": 500,
-    "top": 0,
-    "width": 400,
-    "height": 90,
-    "button_width": 80,
-    "button_height": 30
+    "left": 16,
+    "top": 16,
+    "width": 1888,
+    "height": 64,
+    "button_width": 112,
+    "button_height": 28,
+    "padding": 4,
+    "file_label_width": 420,
+    "label": "Главное меню"
 }

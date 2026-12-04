@@ -45,6 +45,13 @@ public:
      */
     virtual Vec2F mapGlobalToLocal(const Vec2F& pos) const = 0;
     /**
+     * Converts a document position to a global (screen) position.
+     *
+     * The mapping includes the document view offset, so it is the exact inverse
+     * of mapGlobalToLocal() and matches the transform used when shapes render.
+     */
+    virtual Vec2F mapLocalToGlobal(const Vec2F& pos) const = 0;
+    /**
      * Sets an absolute uniform scale while keeping the global point anchor
      * in place. The resulting scale is kept within [MIN_SCALE, MAX_SCALE].
      */

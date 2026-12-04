@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg">
+<rect x="-0.5" y="-0.5" width="1" height="1" fill="#007AFF" transform="translate(467.972656 289.644531) rotate(0) scale(410.125 211.359344)" data-kabuto-type="0"/>
+<rect x="-0.5" y="-0.5" width="1" height="1" fill="#007AFF" transform="translate(597.486328 541.474609) rotate(0) scale(196.066406 74.6523438)" data-kabuto-type="0"/>
+<ellipse cx="0" cy="0" rx="0.5" ry="0.5" fill="#007AFF" transform="translate(975.681641 369.691406) rotate(0) scale(306.691406 256.328125)" data-kabuto-type="1"/>
+<line x1="-0.5" y1="-0.5" x2="0.5" y2="0.5" stroke="#007AFF" transform="translate(297.087891 333.265625) rotate(0) scale(321.980469 397.53125)" data-kabuto-type="104"/>
+<line x1="-0.5" y1="-0.49999994" x2="0.5" y2="0.50000006" stroke="#007AFF" transform="translate(864.766785 1079.09863) rotate(0) scale(692.853882 867.48645)" data-kabuto-type="104"/>
+<line x1="-0.5" y1="0.5" x2="0.5" y2="-0.5" stroke="#007AFF" transform="translate(949.599609 346.755859) rotate(0) scale(592.699219 165.488281)" data-kabuto-type="104"/>
+<line x1="-0.5" y1="0.5" x2="0.5" y2="-0.5" stroke="#007AFF" transform="translate(853.814453 393.525391) rotate(0) scale(26.9804688 399.332031)" data-kabuto-type="104"/>
+<line x1="-0.5" y1="-0.5" x2="0.5" y2="0.5" stroke="#007AFF" transform="translate(829.978516 333.716797) rotate(0) scale(391.238281 238.339844)" data-kabuto-type="104"/>
+<path d="M -0.5 0.42069456 C -0.271428108 -0.194522396 -0.188778803 0.192401916 -0.169389516 0.454345614 C -0.150000244 0.716289282 0.291835994 -0.261814028 0.291835994 -0.261814028 C 0.291835994 -0.261814028 0.34795633 -0.831376612 0.342855304 -0.211347908 C 0.33775425 0.408680826 0.703061581 0.639394999 0.336734921 0.415893227 C -0.0295917094 0.192391485 0.252038121 0.49999997 0.252038121 0.49999997" fill="none" stroke="#007AFF" transform="translate(595.687805 331.416321) rotate(0) scale(881.40686 374.245514)" data-kabuto-type="103"/>
+<text font-size="28" data-kabuto-font="1" data-kabuto-overflow="2" data-kabuto-h-align="0" data-kabuto-w-align="0" data-kabuto-padding="4" data-kabuto-line-spacing="1.20000005" data-kabuto-wrap="0" fill="#007AFF" transform="translate(421.707825 181.704681) rotate(0) scale(310.400024 108.800003)" data-kabuto-type="105">Something is wrong
+
+</text>
+</svg>

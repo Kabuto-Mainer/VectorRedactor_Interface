@@ -11,5 +11,10 @@
         "duplicate_distance": 1.0,
         "double_click_distance": 8.0,
         "double_click_seconds": 0.35
+    },
+    "overlay": {
+        "handle_radius": 5.0,
+        "handle_color": "#2ACAEC",
+        "selected_color": "#FF9100"
     }
 }

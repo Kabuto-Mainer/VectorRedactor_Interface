@@ -6,6 +6,7 @@
 #include "Utils/Vec2F.hpp"
 #include "kabuto/JSON/export/IJSON.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -123,6 +124,29 @@ float readFloat(const Kabuto::IJSON::Value& root, const char* field, float fallb
     return number;
 }
 
+int readInt(const Kabuto::IJSON::Value& root, const char* field, int fallback, int minimum)
+{
+    const auto value = root.get<Kabuto::IJSON::TypeValue::INT>(field);
+    if (!value)
+    {
+        return fallback;
+    }
+
+    const int number = value->getValue();
+    return number >= minimum ? number : fallback;
+}
+
+std::string readString(const Kabuto::IJSON::Value& root, const char* field, const std::string& fallback)
+{
+    const auto value = root.get<Kabuto::IJSON::TypeValue::STRING>(field);
+    if (!value || value->getValue().empty())
+    {
+        return fallback;
+    }
+
+    return value->getValue();
+}
+
 IRenderer::Color readColor(const Kabuto::IJSON::Value& root, const char* field, const IRenderer::Color& fallback)
 {
     const auto value = root.get<Kabuto::IJSON::TypeValue::STRING>(field);
@@ -204,12 +228,18 @@ PaletteConfig loadPaletteConfig(const std::filesystem::path& path)
         return config;
     }
 
-    config.left            = readFloat(*root, "left", config.left, false);
-    config.top             = readFloat(*root, "top", config.top, false);
-    config.width           = readFloat(*root, "width", config.width, true);
-    config.switcher_height = readFloat(*root, "switcher_height", config.switcher_height, true);
-    config.default_color   = readColor(*root, "default_color", config.default_color);
-    config.swatches        = readSwatches(*root, config.swatches);
+    config.left          = readFloat(*root, "left", config.left, false);
+    config.top           = readFloat(*root, "top", config.top, false);
+    config.width         = readFloat(*root, "width", config.width, true);
+    config.height        = readFloat(*root, "height", config.height, true);
+    config.padding       = readFloat(*root, "padding", config.padding, false);
+    config.swatch_size   = readFloat(*root, "swatch_size", config.swatch_size, true);
+    config.gap           = readFloat(*root, "gap", config.gap, false);
+    config.rows          = readInt(*root, "rows", config.rows, 1);
+    config.columns       = readInt(*root, "columns", config.columns, 1);
+    config.label         = readString(*root, "label", config.label);
+    config.default_color = readColor(*root, "default_color", config.default_color);
+    config.swatches      = readSwatches(*root, config.swatches);
 
     return config;
 }
@@ -253,41 +283,148 @@ void CPalette::setColor(const Color& new_color)
     color_ = new_color;
 }
 
-std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, Common::IPalette& palette,
+namespace
+{
+
+struct PaletteSelectionState
+{
+    struct Entry
+    {
+        IUIFramework::Switcher* switcher;
+        IRenderer::Color        color;
+    }; // struct Entry
+
+    std::vector<Entry>   entries;
+    IUIFramework::Label* color_label = nullptr;
+}; // struct PaletteSelectionState
+
+void selectSwatch(const PaletteSelectionState& state, const IUIFramework::Switcher* selected, Common::IPalette& palette,
+                  const IRenderer::Color& color)
+{
+    for (const PaletteSelectionState::Entry& entry : state.entries)
+    {
+        if (entry.switcher != selected)
+        {
+            entry.switcher->deactivate();
+        }
+    }
+
+    palette.setColor(color);
+    if (state.color_label != nullptr)
+    {
+        state.color_label->setText("Текущий цвет: " + colorLabel(color));
+    }
+}
+
+} // namespace
+
+std::unique_ptr<IUIFramework::WindowMenu> createPaletteWindow(IUIFramework& framework, Common::IPalette& palette,
                                                               const PaletteConfig& config)
 {
-    IUIFramework::SwitcherPoolDescription pool_description;
-    pool_description.min_point = Vec2F(config.left, config.top);
-    pool_description.size = Vec2F(config.width, config.switcher_height * static_cast<float>(config.swatches.size()));
-    pool_description.direction = IUIFramework::Direction::VERTICAL;
-    pool_description.role      = IUIFramework::Role::DEFAULT;
+    IUIFramework::WindowMenuDescription window_description;
+    window_description.box   = BoxF(config.left, config.top, config.left + config.width, config.top + config.height);
+    window_description.label = config.label;
+    window_description.role  = IUIFramework::Role::DEFAULT;
+    window_description.fixed = true;
+    window_description.fixed = true;
 
-    std::unique_ptr<IUIFramework::SwitcherPool> pool = framework.create(pool_description);
-    if (!pool)
+    std::unique_ptr<IUIFramework::WindowMenu> window = framework.create(window_description);
+    if (!window)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Palette can't create a switcher pool");
+        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Palette can't create its window");
         return nullptr;
     }
 
-    for (const IRenderer::Color& color : config.swatches)
-    {
-        IUIFramework::SwitcherDescription description;
-        description.box  = BoxF(Vec2F(config.width, config.switcher_height));
-        description.text = colorLabel(color);
-        description.role = IUIFramework::Role::DEFAULT;
-        description.on_active.callbacks.emplace_back([&palette, color] { palette.setColor(color); });
+    const BoxF  content = window->contentBox();
+    const int   columns = std::max(config.columns, 1);
+    const int   rows    = std::max(config.rows, 1);
+    const float swatch  = config.swatch_size;
+    const float gap     = config.gap;
+    const float grid_w  = static_cast<float>(columns) * swatch + static_cast<float>(columns - 1) * gap;
+    const float grid_h  = static_cast<float>(rows) * swatch + static_cast<float>(rows - 1) * gap;
+    const float start_x = content.left() + std::max(config.padding, (content.size().x() - grid_w) / 2.0F);
+    const float start_y = content.top() + std::max(config.padding, (content.size().y() - grid_h) / 2.0F);
 
-        std::unique_ptr<IUIFramework::Switcher> switcher = framework.create(description);
-        if (!switcher)
+    auto state = std::make_shared<PaletteSelectionState>();
+
+    std::size_t index = 0;
+    for (int row = 0; row < rows && index < config.swatches.size(); ++row)
+    {
+        IUIFramework::SwitcherPoolDescription pool_description;
+        pool_description.min_point = Vec2F(start_x, start_y + static_cast<float>(row) * (swatch + gap));
+        pool_description.size      = Vec2F(grid_w, swatch);
+        pool_description.direction = IUIFramework::Direction::HORIZONTAL;
+        pool_description.role      = IUIFramework::Role::DEFAULT;
+        pool_description.gap       = gap;
+        pool_description.fixed     = true;
+        pool_description.fixed     = true;
+
+        std::unique_ptr<IUIFramework::SwitcherPool> pool = framework.create(pool_description);
+        if (!pool)
         {
-            ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Palette can't create a switcher");
-            break;
+            ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Palette can't create a switcher pool");
+            return nullptr;
         }
 
-        pool->add(std::move(switcher));
+        for (int column = 0; column < columns && index < config.swatches.size(); ++column, ++index)
+        {
+            const IRenderer::Color color       = config.swatches[index];
+            const std::size_t      entry_index = state->entries.size();
+
+            IUIFramework::SwitcherDescription description;
+            description.box  = BoxF(Vec2F(swatch, swatch));
+            description.fill = color;
+            description.role = IUIFramework::Role::DEFAULT;
+            description.on_active.callbacks.emplace_back(
+                [&palette, state, entry_index]
+                {
+                    const PaletteSelectionState::Entry& entry = state->entries[entry_index];
+                    selectSwatch(*state, entry.switcher, palette, entry.color);
+                }
+            );
+
+            std::unique_ptr<IUIFramework::Switcher> switcher = framework.create(description);
+            if (!switcher)
+            {
+                ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Palette can't create a switcher");
+                return nullptr;
+            }
+
+            state->entries.push_back(PaletteSelectionState::Entry{switcher.get(), color});
+            pool->add(std::move(switcher));
+        }
+
+        window->add(std::move(pool));
     }
 
-    return pool;
+    const float label_left = std::min(content.right() - 280.0F, start_x + grid_w + 3.0F * gap);
+    const float label_top  = content.top() + (content.size().y() - swatch) / 2.0F;
+
+    IUIFramework::LabelDescription label_description;
+    label_description.box =
+        BoxF(std::max(content.left(), label_left), label_top, content.right() - config.padding, label_top + swatch);
+    label_description.text = "Текущий цвет: " + colorLabel(config.default_color);
+    label_description.role = IUIFramework::Role::DEFAULT;
+
+    std::unique_ptr<IUIFramework::Label> label = framework.create(label_description);
+    if (label)
+    {
+        state->color_label = label.get();
+        window->add(std::move(label));
+    }
+
+    for (const PaletteSelectionState::Entry& entry : state->entries)
+    {
+        if (entry.color.r == config.default_color.r &&
+            entry.color.g == config.default_color.g &&
+            entry.color.b == config.default_color.b)
+        {
+            entry.switcher->setActive(true);
+            break;
+        }
+    }
+
+    return window;
 }
 
 } // namespace Palette
@@ -322,8 +459,8 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     const Kabuto::Palette::PaletteConfig config = Kabuto::Palette::loadPaletteConfig(Kabuto::Palette::configFilePath());
     palette.setColor(config.default_color);
 
-    std::unique_ptr<Kabuto::IUIFramework::SwitcherPool> view =
-        Kabuto::Palette::createPaletteView(*framework, palette, config);
+    std::unique_ptr<Kabuto::IUIFramework::WindowMenu> view =
+        Kabuto::Palette::createPaletteWindow(*framework, palette, config);
     if (!view)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL, "Palette can't create its view");

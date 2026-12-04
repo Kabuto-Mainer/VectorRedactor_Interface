@@ -10,6 +10,7 @@
 #include "ToolsConfigLoader.hpp"
 #include "ToolsPlugin.hpp"
 #include "export/ICamera.hpp"
+#include "export/IDocumentObjects.hpp"
 #include "export/IHistory.hpp"
 
 #include <memory>
@@ -31,6 +32,8 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     IRenderer*        renderer     = Kabuto::Tools::queryInterface<IRenderer>(IID_RENDERER);
     IToolBar*         tool_bar     = Kabuto::Tools::queryInterface<IToolBar>(IID_TOOL_BAR);
     Kabuto::IHistory* history      = Kabuto::Tools::queryInterface<Kabuto::IHistory>(Kabuto::IID_HISTORY);
+    Kabuto::IDocumentObjects* objects =
+        Kabuto::Tools::queryInterface<Kabuto::IDocumentObjects>(Kabuto::IID_DOCUMENT_OBJECTS);
 
     if (document == nullptr ||
         tool_manager == nullptr ||
@@ -38,18 +41,19 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         camera == nullptr ||
         renderer == nullptr ||
         tool_bar == nullptr ||
-        history == nullptr)
+        history == nullptr ||
+        objects == nullptr)
     {
         ApplicationCore::log(ApplicationCore::LogLevel::CRITICAL,
                              "AddPolygonTool can't find the document, the tool manager, the palette, the camera, "
-                             "the renderer, the tool bar or the history");
+                             "the renderer, the tool bar, the history or the document objects");
         return false;
     }
 
     const Kabuto::Tools::ToolsConfig config = Kabuto::Tools::loadToolsConfig();
 
-    auto tool =
-        std::make_unique<Kabuto::Tools::AddPolygonTool>(*document, *history, *palette, *camera, config.add_polygon);
+    auto tool = std::make_unique<Kabuto::Tools::AddPolygonTool>(*document, *history, *palette, *camera, *renderer,
+                                                               *objects, config.add_polygon, config.overlay);
 
     if (!Kabuto::Tools::addTool(*tool_manager, std::move(tool), TOOL_KEY))
     {

@@ -19,15 +19,15 @@ namespace ToolBar
 
 struct ToolBarConfig
 {
-    float       left          = 312.0F;
-    float       top           = 24.0F;
-    float       width         = 40.0F;
-    float       height        = 448.0F;
+    float       left          = 16.0F;
+    float       top           = 88.0F;
+    float       width         = 132.0F;
+    float       height        = 852.0F;
     float       header_height = 28.0F;
     float       padding       = 8.0F;
     float       row_height    = 32.0F;
     float       icon_size     = 30.0F;
-    std::string label         = "Tools";
+    std::string label         = "Инструменты";
 };
 
 class TToolBar final : public TObject

@@ -10,6 +10,8 @@
  ../SVG/libkabuto_SVG.so
  ../MainMenu/libkabuto_MainMenu.so
  ../Palette/libkabuto_Palette.so
+ #./../martalx/Palette/libPalette.so
+ #../../martalx/UIFW/libUIFW.so
  ../ToolManager/libkabuto_ToolManager.so
  ../ToolBar/libkabuto_ToolBar.so
  ../Tools/SelectTool/libkabuto_SelectTool.so

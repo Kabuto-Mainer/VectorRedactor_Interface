@@ -33,20 +33,20 @@
     },
     "themes": [
         {
-            "name": "default",
-            "primary": "#3584e4",
-            "secondary": "#deddda",
-            "neutral": "#f6f5f4",
-            "accent": "#1c71d8",
-            "unical": "#e01b24"
-        },
-        {
-            "name": "dark",
+            "name": "default1",
             "primary": "#3584e4",
             "secondary": "#3d3d3d",
             "neutral": "#242424",
             "accent": "#62a0ea",
             "unical": "#ff7b6b"
+        },
+        {
+            "name": "default",
+            "primary": "#3584e4",
+            "secondary": "#deddda",
+            "neutral": "#ffffc0",
+            "accent": "#1c71d8",
+            "unical": "#e01b24"
         }
     ]
 }
