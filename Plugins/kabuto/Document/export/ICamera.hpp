@@ -44,6 +44,23 @@ public:
      * Converts a global (screen) position to document coordinates.
      */
     virtual Vec2F mapGlobalToLocal(const Vec2F& pos) const = 0;
+    /**
+     * Sets an absolute uniform scale while keeping the global point anchor
+     * in place. The resulting scale is kept within [MIN_SCALE, MAX_SCALE].
+     */
+    virtual void setScale(float scale, const Vec2F& anchor) = 0;
+    /**
+     * Sets an absolute view shift in global coordinates.
+     */
+    virtual void setShift(const Vec2F& shift) = 0;
+    /**
+     * Current scale of the view.
+     */
+    virtual Vec2F scale() const = 0;
+    /**
+     * Current shift of the view in global coordinates.
+     */
+    virtual Vec2F shift() const = 0;
 }; // class ICamera
 
 } // namespace Kabuto

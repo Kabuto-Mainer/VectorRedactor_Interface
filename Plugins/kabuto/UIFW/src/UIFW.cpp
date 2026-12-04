@@ -1005,6 +1005,7 @@ public:
 
     PressResult process(const BoxF& bounds, const IInputPump::Event& event);
 
+    bool isActive() const;
     void reset();
 
     IRenderer::Color background(const IRenderer::Color& idle, const Palette& palette) const;
@@ -1022,6 +1023,11 @@ inline PressTracker::~PressTracker()
     {
         active_ = nullptr;
     }
+}
+
+inline bool PressTracker::isActive() const
+{
+    return active_ == this;
 }
 
 inline void PressTracker::reset()
@@ -1060,8 +1066,9 @@ inline PressResult PressTracker::process(const BoxF& bounds, const IInputPump::E
 
             if (active_ != nullptr && active_ != this)
             {
-                pressed_ = false;
-                return PressResult::IGNORED;
+                /* A new press means the previous button was released. Do not
+                 * let a lost release keep the whole UI captured forever. */
+                active_->reset();
             }
 
             active_  = this;
@@ -2597,6 +2604,11 @@ public:
 
     void setEnabled(bool enabled) override
     {
+        if (!enabled)
+        {
+            drag_.dragging = false;
+            press_.reset();
+        }
         enabled_ = enabled;
     }
 
@@ -2608,6 +2620,7 @@ public:
 private:
     BoxF thumbBox() const;
     void setValueFromCursor(const Vec2F& cursor);
+    void setThumbFromCursor(const Vec2F& cursor);
 
     const RenderContext&       context_;
     IUIFramework::Direction    direction_;
@@ -2617,6 +2630,7 @@ private:
     std::function<void(float)> on_change_;
     PressTracker               press_;
     DragState                  drag_;
+    Vec2F                      drag_offset_;
     bool                       enabled_ = true;
     TObject*                   parent_  = nullptr;
 };
@@ -2648,8 +2662,35 @@ inline void ScrollBarObject::setValueFromCursor(const Vec2F& cursor)
     {
         return;
     }
+
+    const BoxF  thumb     = thumbBox();
+    const float thumb_len = vertical ? thumb.size().y() : thumb.size().x();
+    const float travel    = track_len - thumb_len;
+    const float position  = vertical ? (cursor.y() - bounds.top()) : (cursor.x() - bounds.left());
+    if (travel <= 0.0F)
+    {
+        return;
+    }
+
+    setValue((position - thumb_len / 2.0F) / travel);
+}
+
+inline void ScrollBarObject::setThumbFromCursor(const Vec2F& cursor)
+{
+    const BoxF  bounds    = globalBounds(*this);
+    const bool  vertical  = direction_ == IUIFramework::Direction::VERTICAL;
+    const float track_len = vertical ? bounds.size().y() : bounds.size().x();
+
+    const BoxF  thumb     = thumbBox();
+    const float thumb_len = vertical ? thumb.size().y() : thumb.size().x();
+    const float travel    = track_len - thumb_len;
+    if (travel <= 0.0F)
+    {
+        return;
+    }
+
     const float position = vertical ? (cursor.y() - bounds.top()) : (cursor.x() - bounds.left());
-    setValue(position / track_len);
+    setValue(position / travel);
 }
 
 inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
@@ -2659,8 +2700,21 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
         parent_ = parent();
         press_.reset();
     }
-    if (!enabled_)
+    if (!enabled_ && !drag_.dragging)
     {
+        return false;
+    }
+
+    if (const IInputPump::EventKeyboard* key = asKeyboard(event))
+    {
+        if (drag_.dragging &&
+            key->type() == IInputPump::EventKeyboard::Type::KEY_DOWN &&
+            key->key() == IInputPump::EventKeyboard::Key::ESC)
+        {
+            drag_.dragging = false;
+            press_.reset();
+            return true;
+        }
         return false;
     }
 
@@ -2687,22 +2741,50 @@ inline bool ScrollBarObject::processEvent(const IInputPump::Event& event)
         case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
             if (bounds.contains(mouse->cursorPos()))
             {
+                const BoxF thumb = thumbBox();
+                if (thumb.contains(mouse->cursorPos()))
+                {
+                    drag_offset_ = mouse->cursorPos() - thumb.topLeft();
+                }
+                else
+                {
+                    setValueFromCursor(mouse->cursorPos());
+                    drag_offset_ = mouse->cursorPos() - thumbBox().topLeft();
+                }
+
                 drag_.dragging = true;
-                setValueFromCursor(mouse->cursorPos());
                 return true;
             }
             return false;
 
         case IInputPump::EventMouse::Type::MOTION:
+            if (drag_.dragging && !press_.isActive())
+            {
+                drag_.dragging = false;
+            }
             if (drag_.dragging)
             {
-                setValueFromCursor(mouse->cursorPos());
+                setThumbFromCursor(mouse->cursorPos() - drag_offset_);
                 return true;
             }
             return false;
 
         case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+            if (!drag_.dragging)
+            {
+                return false;
+            }
             drag_.dragging = false;
+            return true;
+
+        case IInputPump::EventMouse::Type::RIGHT_BUTTON_PRESSING:
+        case IInputPump::EventMouse::Type::MIDDLE_BUTTON_PRESSING:
+            if (!drag_.dragging)
+            {
+                return false;
+            }
+            drag_.dragging = false;
+            press_.reset();
             return true;
 
         default:
@@ -2718,11 +2800,12 @@ inline void ScrollBarObject::render()
         return;
     }
 
-    const Palette palette = context_.theme->palette(role_);
-    const BoxF    bounds  = globalBounds(*this);
+    const Palette          palette  = context_.theme->palette(role_);
+    const BoxF             bounds   = globalBounds(*this);
+    const IRenderer::Color disabled = mix(palette.border, palette.text, 0.35F);
+    const IRenderer::Color thumb    = enabled_ ? context_.theme->accent : disabled;
     drawPanel(renderer, palette.surface, palette.border, bounds);
-    drawPanel(renderer, enabled_ ? press_.background(palette.base, palette) : palette.border, palette.border,
-              thumbBox());
+    drawPanel(renderer, thumb, enabled_ ? palette.text : palette.border, thumbBox());
 }
 
 class SliderObject final : public IUIFramework::Slider
@@ -2846,6 +2929,10 @@ inline bool SliderObject::processEvent(const IInputPump::Event& event)
                 }
                 return false;
             case IInputPump::EventMouse::Type::MOTION:
+                if (drag_.dragging && !press_.isActive())
+                {
+                    drag_.dragging = false;
+                }
                 if (drag_.dragging)
                 {
                     setValueFromCursor(mouse->cursorPos());
@@ -2853,6 +2940,10 @@ inline bool SliderObject::processEvent(const IInputPump::Event& event)
                 }
                 return false;
             case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+                if (!drag_.dragging)
+                {
+                    return false;
+                }
                 drag_.dragging = false;
                 return true;
             default:
@@ -2911,11 +3002,12 @@ inline void SliderObject::render()
     const float   track_h = std::max(2.0F, bounds.size().y() * 0.15F);
     const BoxF    track =
         makeBox(Vec2F(bounds.left(), bounds.center().y() - track_h / 2.0F), Vec2F(bounds.size().x(), track_h));
+    const IRenderer::Color knob_color = enabled_ ? context_.theme->accent : palette.border;
 
     drawPanel(renderer, palette.surface, palette.border, track);
 
     const BoxF knob = knobBox();
-    drawPanel(renderer, enabled_ ? press_.background(palette.base, palette) : palette.border, palette.border, knob);
+    drawPanel(renderer, knob_color, palette.text, knob);
 
     if (FocusManager::focused() == this)
     {

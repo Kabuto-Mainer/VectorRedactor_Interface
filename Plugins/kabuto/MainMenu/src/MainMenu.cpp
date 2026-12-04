@@ -1,3 +1,5 @@
+#include "Common/IExport.hpp"
+#include "Common/IImport.hpp"
 #include "Common/IShapeFactory.hpp"
 #include "Core/ApplicationCore.hpp"
 #include "Interfaces/IDesktop.hpp"
@@ -11,6 +13,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <string>
@@ -143,34 +146,39 @@ std::unique_ptr<IUIFramework::ButtonPool> createMainMenu(IUIFramework& framework
     return pool;
 }
 
-void add(IUIFramework& framework, IUIFramework::ButtonPool& pool, Common::IShapeFactory& shape_factory,
-         const MainMenuConfig& config)
+void addButton(IUIFramework& framework, IUIFramework::ButtonPool& pool, const std::string& text,
+               std::function<void()> on_press, const MainMenuConfig& config)
 {
-    IUIFramework::ButtonDescription load;
-    load.text = "LOAD";
-    load.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.load("example.shapes"); });
-    load.box = BoxF(0, 0, config.button_width, config.button_height);
+    IUIFramework::ButtonDescription description;
+    description.text = text;
+    description.on_press.callbacks.emplace_back(std::move(on_press));
+    description.box = BoxF(0, 0, config.button_width, config.button_height);
 
-    std::unique_ptr<IUIFramework::Button> load_b = framework.create(load);
-    if (!load_b)
+    std::unique_ptr<IUIFramework::Button> button = framework.create(description);
+    if (!button)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "MainMenu can't create a button LOAD");
+        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "MainMenu can't create a button %s", text.c_str());
         return;
     }
-    pool.add(std::move(load_b));
+    pool.add(std::move(button));
+}
 
-    IUIFramework::ButtonDescription save;
-    save.text = "SAVE";
-    save.on_press.callbacks.emplace_back([&shape_factory] { shape_factory.save("example.shapes"); });
-    save.box = BoxF(0, 0, config.button_width, config.button_height);
-
-    std::unique_ptr<IUIFramework::Button> save_b = framework.create(save);
-    if (!save_b)
+void add(IUIFramework& framework, IUIFramework::ButtonPool& pool, Common::IShapeFactory& shape_factory,
+         Common::IExport* exporter, Common::IImport* importer, const MainMenuConfig& config)
+{
+    if (importer != nullptr)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "MainMenu can't create a button SAVE");
-        return;
+        addButton(framework, pool, "IMPORT", [importer] { importer->importFrom("example.svg"); }, config);
     }
-    pool.add(std::move(save_b));
+
+    addButton(framework, pool, "LOAD", [&shape_factory] { shape_factory.load("example.shapes"); }, config);
+
+    addButton(framework, pool, "SAVE", [&shape_factory] { shape_factory.save("example.shapes"); }, config);
+
+    if (exporter != nullptr)
+    {
+        addButton(framework, pool, "EXPORT", [exporter] { exporter->exporter("example.svg", "svg"); }, config);
+    }
 }
 
 } // namespace
@@ -188,6 +196,8 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     IDesktop*             desktop   = queryInterface<IDesktop>(IID_DESKTOP);
 
     Common::IShapeFactory* shape_factory = queryInterface<Common::IShapeFactory>(Common::IID_SHAPE_FACTORY);
+    Common::IExport*       exporter      = queryInterface<Common::IExport>(Common::IID_EXPORT);
+    Common::IImport*       importer      = queryInterface<Common::IImport>(Common::IID_IMPORT);
 
     if (framework == nullptr || renderer == nullptr || desktop == nullptr || shape_factory == nullptr)
     {
@@ -205,7 +215,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         return false;
     }
 
-    Kabuto::MainMenu::add(*framework, *pool.get(), *shape_factory, config);
+    Kabuto::MainMenu::add(*framework, *pool.get(), *shape_factory, exporter, importer, config);
 
     if (desktop->add(std::move(pool)) != IDesktop::Error::SUCCESS)
     {

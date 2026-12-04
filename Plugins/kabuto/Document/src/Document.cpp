@@ -9,6 +9,7 @@
 #include "export/ICamera.hpp"
 #include "export/IHistory.hpp"
 #include "kabuto/JSON/export/IJSON.hpp"
+#include "kabuto/UIFW/export/IUIFramework.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -37,8 +38,18 @@ constexpr const char* DOCUMENT_CONFIG_FILENAME = "Document.json";
 
 struct DocumentConfig
 {
-    float min_scale = ICamera::MIN_SCALE;
-    float max_scale = ICamera::MAX_SCALE;
+    float min_scale         = ICamera::MIN_SCALE;
+    float max_scale         = ICamera::MAX_SCALE;
+    float viewport_width    = 1'920.0F;
+    float viewport_height   = 1'080.0F;
+    float canvas_width      = 1'920.0F;
+    float canvas_height     = 1'080.0F;
+    float scrollbar_size    = 16.0F;
+    float ui_margin         = 8.0F;
+    float zoom_panel_width  = 320.0F;
+    float zoom_panel_height = 30.0F;
+    /* Relative zoom applied by the +/- buttons: 0.25 means one step of 25%. */
+    float zoom_step = 0.25F;
 };
 
 std::filesystem::path executableDirectory()
@@ -101,13 +112,32 @@ DocumentConfig loadDocumentConfig(const std::filesystem::path& path)
         return config;
     }
 
-    config.min_scale = readFloat(*root, "min_scale", config.min_scale);
-    config.max_scale = readFloat(*root, "max_scale", config.max_scale);
+    config.min_scale         = readFloat(*root, "min_scale", config.min_scale);
+    config.max_scale         = readFloat(*root, "max_scale", config.max_scale);
+    config.viewport_width    = readFloat(*root, "viewport_width", config.viewport_width);
+    config.viewport_height   = readFloat(*root, "viewport_height", config.viewport_height);
+    config.canvas_width      = readFloat(*root, "canvas_width", config.viewport_width);
+    config.canvas_height     = readFloat(*root, "canvas_height", config.viewport_height);
+    config.scrollbar_size    = readFloat(*root, "scrollbar_size", config.scrollbar_size);
+    config.ui_margin         = readFloat(*root, "ui_margin", config.ui_margin);
+    config.zoom_panel_width  = readFloat(*root, "zoom_panel_width", config.zoom_panel_width);
+    config.zoom_panel_height = readFloat(*root, "zoom_panel_height", config.zoom_panel_height);
+    config.zoom_step         = readFloat(*root, "zoom_step", config.zoom_step);
 
-    if (config.min_scale <= 0.0F || config.max_scale <= config.min_scale)
+    if (config.min_scale <= 0.0F ||
+        config.max_scale <= config.min_scale ||
+        config.viewport_width <= 0.0F ||
+        config.viewport_height <= 0.0F ||
+        config.canvas_width <= 0.0F ||
+        config.canvas_height <= 0.0F ||
+        config.scrollbar_size <= 0.0F ||
+        config.ui_margin < 0.0F ||
+        config.zoom_panel_width <= 0.0F ||
+        config.zoom_panel_height <= 0.0F ||
+        config.zoom_step <= 0.0F)
     {
-        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
-                             "Document config '%s': invalid scale limits, using defaults", path.string().c_str());
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "Document config '%s': invalid values, using defaults",
+                             path.string().c_str());
         return DocumentConfig{};
     }
 
@@ -157,6 +187,400 @@ std::optional<HistoryAction> historyAction(const IInputPump::EventKeyboard& keyb
     }
 
     return std::nullopt;
+}
+
+bool isFiniteBox(const BoxF& box)
+{
+    return std::isfinite(box.left()) &&
+           std::isfinite(box.top()) &&
+           std::isfinite(box.right()) &&
+           std::isfinite(box.bottom());
+}
+
+BoxF uniteBox(const BoxF& left, const BoxF& right)
+{
+    return BoxF(std::min(left.left(), right.left()), std::min(left.top(), right.top()),
+                std::max(left.right(), right.right()), std::max(left.bottom(), right.bottom()));
+}
+
+BoxF transformBox(const BoxF& box, const Vec2F& scale, const Vec2F& shift)
+{
+    const Vec2F first  = shift + box.topLeft().cwiseProduct(scale);
+    const Vec2F second = shift + box.bottomRight().cwiseProduct(scale);
+
+    return BoxF(std::min(first.x(), second.x()), std::min(first.y(), second.y()), std::max(first.x(), second.x()),
+                std::max(first.y(), second.y()));
+}
+
+std::string scaleLabel(float scale)
+{
+    return std::to_string(static_cast<long long>(std::llround(scale * 100.0F))) + "%";
+}
+
+class BoundsVisitor final : public IDocument::Visitor
+{
+public:
+    bool visit(IDocument::TShape& shape) override
+    {
+        return accumulate(shape);
+    }
+
+    bool visit(const IDocument::TShape& shape) override
+    {
+        return accumulate(shape);
+    }
+
+    std::optional<BoxF> bounds;
+
+private:
+    bool accumulate(const IDocument::TShape& shape)
+    {
+        const BoxF box = shape.axesAlignedBoundingBox();
+        if (!isFiniteBox(box))
+        {
+            return true;
+        }
+
+        bounds = bounds ? uniteBox(*bounds, box) : box;
+        return true;
+    }
+}; // class BoundsVisitor
+
+class TDocumentOverlay final : public TObject
+{
+public:
+    TDocumentOverlay(const DocumentConfig& config, IUIFramework& framework, ICamera& camera, IDocument& document);
+
+    bool  processEvent(const IInputPump::Event& event) override;
+    void  render() override;
+    Vec2F mapLocalToGlobal(const Vec2F& pos) const override;
+    Vec2F mapGlobalToLocal(const Vec2F& pos) const override;
+
+private:
+    BoxF                viewport() const;
+    std::optional<BoxF> contentScreenBounds() const;
+    void                syncControls();
+    void                applyHorizontal(float value);
+    void                applyVertical(float value);
+    void                applyScale(float target);
+    void                zoomBy(float delta);
+    float               normalizedScale() const;
+    float               scaleFromNormalized(float value) const;
+
+    DocumentConfig           config_;
+    ICamera&                 camera_;
+    IDocument&               document_;
+    IUIFramework::ScrollBar* horizontal_  = nullptr;
+    IUIFramework::ScrollBar* vertical_    = nullptr;
+    IUIFramework::Slider*    zoom_slider_ = nullptr;
+    IUIFramework::Label*     zoom_label_  = nullptr;
+    bool                     syncing_     = false;
+}; // class TDocumentOverlay
+
+inline TDocumentOverlay::TDocumentOverlay(const DocumentConfig& config, IUIFramework& framework, ICamera& camera,
+                                          IDocument& document) : config_(config), camera_(camera), document_(document)
+{
+    const float width  = config_.viewport_width;
+    const float height = config_.viewport_height;
+    const float size   = config_.scrollbar_size;
+
+    IUIFramework::ScrollBarDescription horizontal_description;
+    horizontal_description.box           = BoxF(0.0F, height - size, width - size, height);
+    horizontal_description.direction     = IUIFramework::Direction::HORIZONTAL;
+    horizontal_description.visible_range = 1.0F;
+    horizontal_description.on_change     = [this](float value)
+    {
+        if (!syncing_)
+        {
+            applyHorizontal(value);
+        }
+    };
+
+    std::unique_ptr<IUIFramework::ScrollBar> horizontal = framework.create(horizontal_description);
+    if (horizontal)
+    {
+        horizontal_ = horizontal.get();
+        addChild(std::move(horizontal));
+    }
+
+    IUIFramework::ScrollBarDescription vertical_description;
+    vertical_description.box           = BoxF(width - size, 0.0F, width, height - size);
+    vertical_description.direction     = IUIFramework::Direction::VERTICAL;
+    vertical_description.visible_range = 1.0F;
+    vertical_description.on_change     = [this](float value)
+    {
+        if (!syncing_)
+        {
+            applyVertical(value);
+        }
+    };
+
+    std::unique_ptr<IUIFramework::ScrollBar> vertical = framework.create(vertical_description);
+    if (vertical)
+    {
+        vertical_ = vertical.get();
+        addChild(std::move(vertical));
+    }
+
+    const float button = config_.zoom_panel_height;
+    const float label  = 64.0F;
+    const float gap    = 6.0F;
+    const float slider = std::max(40.0F, config_.zoom_panel_width - 2.0F * button - label - 3.0F * gap);
+    const float total  = 2.0F * button + slider + label + 3.0F * gap;
+    const float left   = std::max(config_.ui_margin, width - size - config_.ui_margin - total);
+    const float top    = std::max(config_.ui_margin, height - size - config_.ui_margin - button);
+
+    float x = left;
+
+    IUIFramework::ButtonDescription zoom_out_description;
+    zoom_out_description.box  = BoxF(x, top, x + button, top + button);
+    zoom_out_description.text = "-";
+    zoom_out_description.on_press.callbacks.emplace_back([this] { zoomBy(-1.0F); });
+
+    std::unique_ptr<IUIFramework::Button> zoom_out = framework.create(zoom_out_description);
+    if (zoom_out)
+    {
+        addChild(std::move(zoom_out));
+    }
+    x += button + gap;
+
+    IUIFramework::SliderDescription zoom_description;
+    zoom_description.box       = BoxF(x, top, x + slider, top + button);
+    zoom_description.value     = normalizedScale();
+    zoom_description.on_change = [this](float value)
+    {
+        if (!syncing_)
+        {
+            applyScale(scaleFromNormalized(value));
+        }
+    };
+
+    std::unique_ptr<IUIFramework::Slider> zoom_slider = framework.create(zoom_description);
+    if (zoom_slider)
+    {
+        zoom_slider_ = zoom_slider.get();
+        addChild(std::move(zoom_slider));
+    }
+    x += slider + gap;
+
+    IUIFramework::ButtonDescription zoom_in_description;
+    zoom_in_description.box  = BoxF(x, top, x + button, top + button);
+    zoom_in_description.text = "+";
+    zoom_in_description.on_press.callbacks.emplace_back([this] { zoomBy(1.0F); });
+
+    std::unique_ptr<IUIFramework::Button> zoom_in = framework.create(zoom_in_description);
+    if (zoom_in)
+    {
+        addChild(std::move(zoom_in));
+    }
+    x += button + gap;
+
+    IUIFramework::LabelDescription label_description;
+    label_description.box  = BoxF(x, top, x + label, top + button);
+    label_description.text = scaleLabel(camera_.scale().x());
+    label_description.role = IUIFramework::Role::PRIMARY;
+
+    std::unique_ptr<IUIFramework::Label> zoom_label = framework.create(label_description);
+    if (zoom_label)
+    {
+        zoom_label_ = zoom_label.get();
+        addChild(std::move(zoom_label));
+    }
+}
+
+inline bool TDocumentOverlay::processEvent(const IInputPump::Event& event)
+{
+    return processEventChildren(event);
+}
+
+inline void TDocumentOverlay::render()
+{
+    syncControls();
+    renderChildren();
+}
+
+inline Vec2F TDocumentOverlay::mapLocalToGlobal(const Vec2F& pos) const
+{
+    if (parent() == nullptr)
+    {
+        return pos;
+    }
+    return parent()->mapLocalToGlobal(pos);
+}
+
+inline Vec2F TDocumentOverlay::mapGlobalToLocal(const Vec2F& pos) const
+{
+    if (parent() == nullptr)
+    {
+        return pos;
+    }
+    return parent()->mapGlobalToLocal(pos);
+}
+
+inline BoxF TDocumentOverlay::viewport() const
+{
+    return BoxF(0.0F, 0.0F, config_.viewport_width, config_.viewport_height);
+}
+
+inline std::optional<BoxF> TDocumentOverlay::contentScreenBounds() const
+{
+    BoundsVisitor visitor;
+    document_.accept(visitor);
+
+    /* The canvas keeps scrollbars meaningful even when the shapes are small:
+       zooming in must always make the document larger than the viewport. */
+    BoxF bounds(0.0F, 0.0F, config_.canvas_width, config_.canvas_height);
+    if (visitor.bounds)
+    {
+        bounds = uniteBox(bounds, *visitor.bounds);
+    }
+
+    const Vec2F scale = camera_.scale();
+    const Vec2F shift = camera_.shift();
+    if (!std::isfinite(scale.x()) ||
+        !std::isfinite(scale.y()) ||
+        !std::isfinite(shift.x()) ||
+        !std::isfinite(shift.y()))
+    {
+        return std::nullopt;
+    }
+
+    const BoxF screen = transformBox(bounds, scale, shift);
+    return isFiniteBox(screen) ? std::optional<BoxF>(screen) : std::nullopt;
+}
+
+inline void TDocumentOverlay::syncControls()
+{
+    if (syncing_)
+    {
+        return;
+    }
+
+    const BoxF view   = viewport();
+    BoxF       extent = view;
+
+    if (const std::optional<BoxF> content = contentScreenBounds())
+    {
+        extent = uniteBox(view, *content);
+    }
+
+    const float scrollable_x = std::max(0.0F, extent.size().x() - view.size().x());
+    const float scrollable_y = std::max(0.0F, extent.size().y() - view.size().y());
+
+    const float value_x = scrollable_x > 0.0F ? (view.left() - extent.left()) / scrollable_x : 0.0F;
+    const float value_y = scrollable_y > 0.0F ? (view.top() - extent.top()) / scrollable_y : 0.0F;
+
+    syncing_ = true;
+
+    if (horizontal_)
+    {
+        horizontal_->setVisibleRange(view.size().x() / std::max(extent.size().x(), 1.0F));
+        horizontal_->setValue(value_x);
+        horizontal_->setEnabled(scrollable_x > 0.0F);
+    }
+
+    if (vertical_)
+    {
+        vertical_->setVisibleRange(view.size().y() / std::max(extent.size().y(), 1.0F));
+        vertical_->setValue(value_y);
+        vertical_->setEnabled(scrollable_y > 0.0F);
+    }
+
+    if (zoom_slider_)
+    {
+        zoom_slider_->setValue(normalizedScale());
+    }
+
+    if (zoom_label_)
+    {
+        zoom_label_->setText(scaleLabel(camera_.scale().x()));
+    }
+
+    syncing_ = false;
+}
+
+inline void TDocumentOverlay::applyHorizontal(float value)
+{
+    const BoxF view   = viewport();
+    BoxF       extent = view;
+
+    if (const std::optional<BoxF> content = contentScreenBounds())
+    {
+        extent = uniteBox(view, *content);
+    }
+
+    const float scrollable = extent.size().x() - view.size().x();
+    const Vec2F scale      = camera_.scale();
+    if (scrollable <= 0.0F || scale.x() <= 0.0F)
+    {
+        return;
+    }
+
+    const float screen_left = extent.left() + std::clamp(value, 0.0F, 1.0F) * scrollable;
+    const Vec2F shift       = camera_.shift();
+    const float world_left  = (screen_left - shift.x()) / scale.x();
+
+    camera_.setShift(Vec2F(view.left() - world_left * scale.x(), shift.y()));
+}
+
+inline void TDocumentOverlay::applyVertical(float value)
+{
+    const BoxF view   = viewport();
+    BoxF       extent = view;
+
+    if (const std::optional<BoxF> content = contentScreenBounds())
+    {
+        extent = uniteBox(view, *content);
+    }
+
+    const float scrollable = extent.size().y() - view.size().y();
+    const Vec2F scale      = camera_.scale();
+    if (scrollable <= 0.0F || scale.y() <= 0.0F)
+    {
+        return;
+    }
+
+    const float screen_top = extent.top() + std::clamp(value, 0.0F, 1.0F) * scrollable;
+    const Vec2F shift      = camera_.shift();
+    const float world_top  = (screen_top - shift.y()) / scale.y();
+
+    camera_.setShift(Vec2F(shift.x(), view.top() - world_top * scale.y()));
+}
+
+inline void TDocumentOverlay::applyScale(float target)
+{
+    const float current = camera_.scale().x();
+    if (current <= 0.0F)
+    {
+        return;
+    }
+
+    camera_.setScale(target, viewport().center());
+}
+
+inline void TDocumentOverlay::zoomBy(float direction)
+{
+    const float step   = std::max(0.01F, config_.zoom_step);
+    const float factor = direction > 0.0F ? 1.0F + step : 1.0F / (1.0F + step);
+
+    applyScale(camera_.scale().x() * factor);
+}
+
+inline float TDocumentOverlay::normalizedScale() const
+{
+    const float minimum = std::log(config_.min_scale);
+    const float maximum = std::log(config_.max_scale);
+    const float current = std::clamp(camera_.scale().x(), config_.min_scale, config_.max_scale);
+
+    return std::clamp((std::log(current) - minimum) / (maximum - minimum), 0.0F, 1.0F);
+}
+
+inline float TDocumentOverlay::scaleFromNormalized(float value) const
+{
+    const float minimum = std::log(config_.min_scale);
+    const float maximum = std::log(config_.max_scale);
+
+    return std::exp(minimum + (maximum - minimum) * std::clamp(value, 0.0F, 1.0F));
 }
 
 } // namespace
@@ -371,12 +795,61 @@ void CDocument::addScaleAt(float scale, const Vec2F& anchor)
     node()->setTranslation(anchor - (anchor - translation) * (next.x() / past.x()));
 }
 
+void CDocument::setScale(float scale, const Vec2F& anchor)
+{
+    if (node() == nullptr)
+    {
+        return;
+    }
+
+    const Vec2F past = node()->scaling();
+    const Vec2F next = clampScaling(Vec2F(scale, scale), min_scale_, max_scale_);
+
+    const Vec2F translation = node()->translation();
+    node()->setScaling(next);
+
+    if (past.x() <= 0.0F)
+    {
+        return;
+    }
+
+    node()->setTranslation(anchor - (anchor - translation) * (next.x() / past.x()));
+}
+
 void CDocument::addShift(const Vec2F& shift)
 {
     if (node() != nullptr)
     {
         node()->translate(shift);
     }
+}
+
+void CDocument::setShift(const Vec2F& shift)
+{
+    if (node() != nullptr)
+    {
+        node()->setTranslation(shift);
+    }
+}
+
+Vec2F CDocument::scale() const
+{
+    if (node() == nullptr)
+    {
+        return Vec2F(1.0F, 1.0F);
+    }
+
+    return node()->scaling();
+}
+
+Vec2F CDocument::shift() const
+{
+    if (node() == nullptr)
+    {
+        return Vec2F(0.0F, 0.0F);
+    }
+
+    return node()->translation();
 }
 
 void CDocument::reset()
@@ -610,5 +1083,26 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
         document.unbindNode();
         return false;
     }
+
+    Kabuto::IUIFramework* framework = nullptr;
+    if (core.queryInterface(Kabuto::IID_IUIFramework, reinterpret_cast<void**>(&framework)) !=
+            ApplicationCore::Error::SUCCESS ||
+        framework == nullptr)
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Document can't find the UI framework, scrollbars and zoom controls are disabled");
+        return true;
+    }
+
+    const Kabuto::Document::DocumentConfig config =
+        Kabuto::Document::loadDocumentConfig(Kabuto::Document::configFilePath());
+
+    auto overlay = std::make_unique<Kabuto::Document::TDocumentOverlay>(config, *framework, document, document);
+    if (desktop->add(std::move(overlay)) != IDesktop::Error::SUCCESS)
+    {
+        ApplicationCore::log(ApplicationCore::LogLevel::WARNING,
+                             "Document can't add scrollbars and zoom controls to the desktop");
+    }
+
     return true;
 }

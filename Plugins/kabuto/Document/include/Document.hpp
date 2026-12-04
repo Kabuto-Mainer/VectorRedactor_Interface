@@ -62,10 +62,14 @@ public:
     std::optional<TObject::ID> hitTest(const Vec2F& pos) override;
     void                       accept(Visitor& visitor) const override;
 
-    void addScale(float scale) override;
-    void addScaleAt(float scale, const Vec2F& anchor) override;
-    void addShift(const Vec2F& shift) override;
-    void reset() override;
+    void  addScale(float scale) override;
+    void  addScaleAt(float scale, const Vec2F& anchor) override;
+    void  setScale(float scale, const Vec2F& anchor) override;
+    void  addShift(const Vec2F& shift) override;
+    void  setShift(const Vec2F& shift) override;
+    Vec2F scale() const override;
+    Vec2F shift() const override;
+    void  reset() override;
 
     Vec2F mapGlobalToLocal(const Vec2F& pos) const override;
 

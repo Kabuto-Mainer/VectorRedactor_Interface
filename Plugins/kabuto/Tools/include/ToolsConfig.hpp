@@ -49,6 +49,54 @@ struct CameraSettings
     float fast_pan_factor = 4.0F;
 };
 
+struct ShapeDragSettings
+{
+    float min_drag_size = 4.0F;
+};
+
+struct LineSettings
+{
+    float min_length = 3.0F;
+};
+
+struct BezierSettings
+{
+    float close_snap_radius = 8.0F;
+    float node_half_size    = 4.0F;
+};
+
+struct PenSettings
+{
+    float min_point_distance = 3.0F;
+};
+
+struct TextSettings
+{
+    std::vector<std::string> fonts;
+    int                      font_size         = 28;
+    float                    padding           = 4.0F;
+    float                    line_spacing      = 1.2F;
+    float                    char_width_factor = 0.6F;
+    float                    min_width         = 32.0F;
+    float                    min_height        = 36.0F;
+};
+
+struct EraserSettings
+{
+    float default_radius = 14.0F;
+    float min_radius     = 4.0F;
+    float max_radius     = 80.0F;
+    float radius_step    = 3.0F;
+};
+
+struct SelectSettings
+{
+    float handle_half_size   = 4.5F;
+    float rotate_handle_dist = 26.0F;
+    float min_shape_size     = 4.0F;
+    float min_marquee_size   = 2.0F;
+};
+
 struct ShapeOptionConfig
 {
     std::string type;
@@ -64,6 +112,13 @@ struct ToolsConfig
     AddPolygonSettings  add_polygon;
     EditPolygonSettings edit_polygon;
     CameraSettings      camera;
+    ShapeDragSettings   shape_drag;
+    LineSettings        line;
+    BezierSettings      bezier;
+    PenSettings         pen;
+    TextSettings        text;
+    EraserSettings      eraser;
+    SelectSettings      select;
     OverlaySettings     overlay;
 
     std::unordered_map<std::string, std::string> icons;

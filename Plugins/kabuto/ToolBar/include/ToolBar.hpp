@@ -22,7 +22,7 @@ struct ToolBarConfig
     float       left          = 312.0F;
     float       top           = 24.0F;
     float       width         = 40.0F;
-    float       height        = 256.0F;
+    float       height        = 448.0F;
     float       header_height = 28.0F;
     float       padding       = 8.0F;
     float       row_height    = 32.0F;

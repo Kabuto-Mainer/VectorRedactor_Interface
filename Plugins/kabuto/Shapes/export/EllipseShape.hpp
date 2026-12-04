@@ -1,6 +1,13 @@
 #pragma once
 
 #include "Components.hpp"
+#include "Core/ApplicationCore.hpp"
+#include "Interfaces/IDocument.hpp"
+#include "Interfaces/IInputPump.hpp"
+#include "Interfaces/IRenderer.hpp"
+#include "Utils/BoxF.hpp"
+#include "Utils/Matrix3F.hpp"
+#include "Utils/Vec2F.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -164,13 +171,13 @@ inline IDocument::TShape::Error EllipseShape::queryComponent(IDocument::AShapeCo
     {
         case Document::ColorComponent::COID:
         {
-            (*component) = static_cast<Document::ColorComponent*>(this);
+            *component = static_cast<Document::ColorComponent*>(this);
             return IDocument::TShape::Error::SUCCESS;
         }
         default:
             break;
     }
-    (*component) = nullptr;
+    *component = nullptr;
     return IDocument::TShape::Error::COMPONENT_NOT_FOUND;
 }
 
@@ -186,13 +193,13 @@ inline IDocument::TShape::Error EllipseShape::queryComponent(IDocument::AShapeCo
     {
         case Document::ColorComponent::COID:
         {
-            (*component) = static_cast<Document::ColorComponent const*>(this);
+            *component = static_cast<Document::ColorComponent const*>(this);
             return IDocument::TShape::Error::SUCCESS;
         }
         default:
             break;
     }
-    (*component) = nullptr;
+    *component = nullptr;
     return IDocument::TShape::Error::COMPONENT_NOT_FOUND;
 }
 
