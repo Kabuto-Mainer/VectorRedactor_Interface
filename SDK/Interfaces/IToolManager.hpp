@@ -23,6 +23,7 @@ public:
 
     enum class Error;
 
+    // ISSUE: getActiveTool
     virtual Error addTool(std::unique_ptr<ATool> tool) = 0;
     virtual Error removeTool(uint64_t tool_id)         = 0;
     virtual Error setActiveTool(uint64_t tool_id)      = 0;
@@ -44,8 +45,8 @@ public:
 
     virtual ID   id() const                                   = 0;
     virtual bool processEvent(const IInputPump::Event& event) = 0;
-    virtual void enable()                                       = 0;
-    virtual void disable()                                   = 0;
+    virtual void enable()                                     = 0;
+    virtual void disable()                                    = 0;
     /**
      * Если инструменту понадобится отрисовыватся - он
      * должен будет добавляться в дерево
