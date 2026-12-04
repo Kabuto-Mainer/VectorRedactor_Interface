@@ -8,6 +8,7 @@
 #include "Utils/Vec2F.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <istream>
@@ -23,16 +24,10 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * Helpers shared by the shapes built on PolygonComponent. They are free
- * functions on purpose: a shape must be composed of the base class and
- * components only, so the common code lives here instead of in a shape base.
- */
 
 constexpr float POINTS_HIT_TOLERANCE = 6.0F;
 constexpr float POINTS_MIN_EXTENT    = 4.0F;
 
-/** Document-space points normalized into the local [-0.5, 0.5] square. */
 struct NormalizedPoints
 {
     std::list<Vec2F> local;
@@ -79,7 +74,6 @@ inline NormalizedPoints normalizeDocPoints(const std::list<Vec2F>& doc_points)
     return normalized;
 }
 
-/** Writes the transform, color and points of a point-based shape. */
 template<typename Shape>
 void savePointsShape(std::ostream& stream, const Shape& shape)
 {
@@ -95,7 +89,6 @@ void savePointsShape(std::ostream& stream, const Shape& shape)
     }
 }
 
-/** Reads the shared format and constructs a default shape of type `Shape`. */
 template<typename Shape>
 std::unique_ptr<IDocument::TShape> loadPointsShape(std::istream& stream, std::size_t min_points = 1)
 {
@@ -132,13 +125,22 @@ std::unique_ptr<IDocument::TShape> loadPointsShape(std::istream& stream, std::si
         return nullptr;
     }
 
+    if (!std::isfinite(scaling_x) ||
+        !std::isfinite(scaling_y) ||
+        !std::isfinite(rotation) ||
+        !std::isfinite(translation_x) ||
+        !std::isfinite(translation_y))
+    {
+        return nullptr;
+    }
+
     std::list<Vec2F> points;
     for (std::size_t i = 0; i < point_count; ++i)
     {
         float x{};
         float y{};
 
-        if (!(stream >> x >> y))
+        if (!(stream >> x >> y) || !std::isfinite(x) || !std::isfinite(y))
         {
             return nullptr;
         }
@@ -159,7 +161,6 @@ std::unique_ptr<IDocument::TShape> loadPointsShape(std::istream& stream, std::si
     return shape;
 }
 
-/** Renders a point-based shape as a chain of line segments (or a dot). */
 template<typename Shape>
 void renderPointsShape(const Shape& shape)
 {

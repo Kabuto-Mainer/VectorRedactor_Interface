@@ -1,0 +1,15 @@
+{
+    "icons": {
+        "polygon": "assets/polygon.png"
+    },
+    "toolbar": [
+        "add_polygon"
+    ],
+    "active_tool": "add_polygon",
+    "add_polygon": {
+        "close_distance": 12.0,
+        "duplicate_distance": 1.0,
+        "double_click_distance": 8.0,
+        "double_click_seconds": 0.35
+    }
+}

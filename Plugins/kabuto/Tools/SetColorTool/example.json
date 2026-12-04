@@ -1,0 +1,9 @@
+{
+    "icons": {
+        "color": "assets/fill.png"
+    },
+    "toolbar": [
+        "set_color"
+    ],
+    "active_tool": "set_color"
+}

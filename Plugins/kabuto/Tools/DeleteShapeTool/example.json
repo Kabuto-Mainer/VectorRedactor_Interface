@@ -1,0 +1,9 @@
+{
+    "icons": {
+        "delete": "assets/clean.png"
+    },
+    "toolbar": [
+        "delete_shape"
+    ],
+    "active_tool": "delete_shape"
+}

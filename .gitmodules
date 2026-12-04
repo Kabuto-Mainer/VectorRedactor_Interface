@@ -1,0 +1,6 @@
+[submodule "Plugins/kabuto/FileDialog/libs/nativefiledialog-extended"]
+	path = Plugins/kabuto/FileDialog/libs/nativefiledialog-extended
+	url = https://github.com/btzy/nativefiledialog-extended.git
+[submodule "Plugins/kabuto/Shapes/libs/libtess2"]
+	path = Plugins/kabuto/Shapes/libs/libtess2
+	url = https://github.com/memononen/libtess2.git

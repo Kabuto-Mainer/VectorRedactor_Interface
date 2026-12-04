@@ -1,0 +1,12 @@
+{
+    "icons": {
+        "ellipse": "assets/ellipse.png"
+    },
+    "toolbar": [
+        "ellipse_tool"
+    ],
+    "active_tool": "ellipse_tool",
+    "shape_drag": {
+        "min_drag_size": 4.0
+    }
+}

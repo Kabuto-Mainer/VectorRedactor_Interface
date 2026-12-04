@@ -1,0 +1,12 @@
+{
+    "icons": {
+        "line": "assets/line.png"
+    },
+    "toolbar": [
+        "line"
+    ],
+    "active_tool": "line",
+    "line": {
+        "min_length": 3.0
+    }
+}

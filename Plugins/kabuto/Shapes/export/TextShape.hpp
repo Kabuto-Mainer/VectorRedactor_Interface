@@ -26,12 +26,6 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * A single block of text. It carries the text itself plus the shared color and
- * text-format components, and is serialized together with the rest of the
- * shapes (font id, font size and the raw text, so multi-line strings survive a
- * round-trip).
- */
 class TextShape final : public IDocument::TShape, public Document::ColorComponent, public Document::TextComponent
 {
 public:
@@ -93,6 +87,8 @@ inline TextShape::TextShape(const std::string& text, IRenderer::FontID font_id) 
 
 inline std::unique_ptr<IDocument::TShape> TextShape::loadFrom(std::istream& stream)
 {
+    constexpr std::size_t MAX_TEXT_LENGTH = 1'000'000;
+
     float             scaling_x{};
     float             scaling_y{};
     float             rotation{};
@@ -104,6 +100,12 @@ inline std::unique_ptr<IDocument::TShape> TextShape::loadFrom(std::istream& stre
     int               alpha{};
     IRenderer::FontID font_id{};
     int               font_size{};
+    int               overflow_action{};
+    int               h_align{};
+    int               w_align{};
+    float             padding{};
+    float             line_spacing{};
+    int               wrap{};
     std::size_t       text_length{};
 
     if (!(stream >>
@@ -118,7 +120,31 @@ inline std::unique_ptr<IDocument::TShape> TextShape::loadFrom(std::istream& stre
           alpha >>
           font_id >>
           font_size >>
+          overflow_action >>
+          h_align >>
+          w_align >>
+          padding >>
+          line_spacing >>
+          wrap >>
           text_length))
+    {
+        return nullptr;
+    }
+
+    if (!std::isfinite(scaling_x) ||
+        !std::isfinite(scaling_y) ||
+        !std::isfinite(rotation) ||
+        !std::isfinite(translation_x) ||
+        !std::isfinite(translation_y) ||
+        !std::isfinite(padding) ||
+        !std::isfinite(line_spacing) ||
+        overflow_action < static_cast<int>(IRenderer::TextOverflowAction::CUTBYBOX) ||
+        overflow_action > static_cast<int>(IRenderer::TextOverflowAction::FONTSIZELESS) ||
+        h_align < static_cast<int>(IRenderer::TextHAlign::LEFT) ||
+        h_align > static_cast<int>(IRenderer::TextHAlign::CENTER) ||
+        w_align < static_cast<int>(IRenderer::TextWAlign::TOP) ||
+        w_align > static_cast<int>(IRenderer::TextWAlign::CENTER) ||
+        text_length > MAX_TEXT_LENGTH)
     {
         return nullptr;
     }
@@ -130,10 +156,18 @@ inline std::unique_ptr<IDocument::TShape> TextShape::loadFrom(std::istream& stre
     }
 
     std::string text(text_length, '\0');
-    if (text_length > 0)
+    if (text_length > 0 && !stream.read(text.data(), static_cast<std::streamsize>(text_length)))
     {
-        stream.read(text.data(), static_cast<std::streamsize>(text_length));
+        return nullptr;
     }
+
+    IRenderer::TextFormat format = defaultTextFormat(font_id, font_size);
+    format.overflow_action       = static_cast<IRenderer::TextOverflowAction>(overflow_action);
+    format.h_align               = static_cast<IRenderer::TextHAlign>(h_align);
+    format.w_align               = static_cast<IRenderer::TextWAlign>(w_align);
+    format.padding               = padding;
+    format.line_spacing          = line_spacing;
+    format.wrap                  = wrap != 0;
 
     auto shape = std::make_unique<TextShape>();
     shape->setScaling(Vec2F{scaling_x, scaling_y});
@@ -144,18 +178,22 @@ inline std::unique_ptr<IDocument::TShape> TextShape::loadFrom(std::istream& stre
                                      static_cast<uint8_t>(std::clamp(blue, 0, 255)),
                                      static_cast<uint8_t>(std::clamp(alpha, 0, 255))});
     shape->setText(text);
-    shape->setFormat(defaultTextFormat(font_id, font_size));
+    shape->setFormat(format);
 
     return shape;
 }
 
 inline void TextShape::saveTo(std::ostream& stream) const
 {
+    const IRenderer::TextFormat& format = getFormat();
+
     stream << std::setprecision(std::numeric_limits<float>::max_digits10) << scaling().x() << ' ' << scaling().y()
            << ' ' << rotation() << ' ' << translation().x() << ' ' << translation().y() << ' '
            << static_cast<unsigned int>(color().r) << ' ' << static_cast<unsigned int>(color().g) << ' '
-           << static_cast<unsigned int>(color().b) << ' ' << static_cast<unsigned int>(color().a) << ' '
-           << getFormat().font << ' ' << getFormat().font_size << ' ' << text_.size() << ' ';
+           << static_cast<unsigned int>(color().b) << ' ' << static_cast<unsigned int>(color().a) << ' ' << format.font
+           << ' ' << format.font_size << ' ' << static_cast<int>(format.overflow_action) << ' '
+           << static_cast<int>(format.h_align) << ' ' << static_cast<int>(format.w_align) << ' ' << format.padding
+           << ' ' << format.line_spacing << ' ' << static_cast<int>(format.wrap) << ' ' << text_.size() << ' ';
 
     stream.write(text_.data(), static_cast<std::streamsize>(text_.size()));
 }

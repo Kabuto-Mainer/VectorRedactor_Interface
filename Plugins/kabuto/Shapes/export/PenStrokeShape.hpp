@@ -20,11 +20,6 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * A freehand stroke: an open polyline with an arbitrary number of points. It is
- * composed of the base shape and the shared PolygonComponent only; the common
- * point logic lives in PolygonComponent / PointsSupport.
- */
 class PenStrokeShape final : public IDocument::TShape, public Document::ColorComponent, public PolygonComponent
 {
 public:

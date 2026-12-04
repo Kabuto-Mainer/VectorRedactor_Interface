@@ -1,8 +1,15 @@
-all:
-	@echo [Building libkabuto_Tools.so]
-	clang++ -std=c++23 -fpic -shared -Iinclude -I../../../SDK -I../../../ -I../../../Plugins/ -I../Shapes -I../Palette -I../UIFW -I../Document -I. -g -Wall -Wextra -o libkabuto_Tools.so src/Tools.cpp -L../Shapes -l:libkabuto_Shapes.so -Wl,-rpath,'$$ORIGIN/../Shapes' -ljsoncpp
+TOOLS := $(patsubst %/Makefile,%,$(wildcard */Makefile))
+
+.PHONY: all clean rebuild $(TOOLS)
+
+all: $(TOOLS)
+
+$(TOOLS):
+	$(MAKE) -C $@
 
 clean:
-	rm -rf *.so
+	@for dir in $(TOOLS); do \
+		$(MAKE) -C $$dir clean; \
+	done
 
-.PHONY: all clean
+rebuild: clean all

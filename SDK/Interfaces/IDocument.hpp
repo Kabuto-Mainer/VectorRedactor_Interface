@@ -43,7 +43,6 @@ public:
     AShapeComponent& operator=(const AShapeComponent&) = delete;
     AShapeComponent& operator=(AShapeComponent&&)      = delete;
 
-    // Every component reports the CoID it is registered under.
 }; // class AShapeComponent
 
 class IDocument::TShape : public TObject, public Transformable

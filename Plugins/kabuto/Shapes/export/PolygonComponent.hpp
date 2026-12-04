@@ -16,15 +16,6 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * The shared component for every shape built from a list of points. It stores
- * the points in local coordinates and provides the operations that every
- * point-based shape needs: editing, the open-polyline distance test and the
- * axis-aligned bounding box.
- *
- * Triangulation is intentionally NOT here: only the closed PolygonShape fills
- * its outline, so that caching lives in PolygonShape.
- */
 class PolygonComponent : public IDocument::AShapeComponent
 {
 public:
@@ -42,21 +33,14 @@ public:
 
     const std::list<Vec2F>& points() const;
 
-    /** Bumped whenever the points change, so derived caches can invalidate. */
     std::size_t version() const;
 
     bool setPoints(const std::list<Vec2F>& points);
     bool movePoint(std::size_t logic_idx, const Vec2F& new_pos);
 
-    /**
-     * Distance test for the open polyline. `to_global` maps a stored local point
-     * into the space in which `pos` and `tolerance` are expressed, so the
-     * tolerance keeps its screen-space meaning regardless of scaling/rotation.
-     */
     template<typename ToGlobal>
     bool hitTest(const Vec2F& pos, float tolerance, ToGlobal to_global) const;
 
-    /** Axis-aligned box of the points after applying `transform`. */
     BoxF axesAlignedBoundingBox(const Matrix3F& transform) const;
 
 protected:

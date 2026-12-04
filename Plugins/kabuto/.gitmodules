@@ -1,3 +1,0 @@
-[submodule "Plugins/kabuto/Shapes/libs/libtess2"]
-	path = Plugins/kabuto/Shapes/libs/libtess2
-	url = https://github.com/memononen/libtess2.git

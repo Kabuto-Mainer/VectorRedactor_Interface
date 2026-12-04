@@ -1,0 +1,13 @@
+{
+    "icons": {
+        "bezier": "assets/bezier.png"
+    },
+    "toolbar": [
+        "bezier"
+    ],
+    "active_tool": "bezier",
+    "bezier": {
+        "close_snap_radius": 8.0,
+        "node_half_size": 4.0
+    }
+}

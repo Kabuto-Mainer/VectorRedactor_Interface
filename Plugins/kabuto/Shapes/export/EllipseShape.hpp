@@ -87,6 +87,15 @@ inline std::unique_ptr<IDocument::TShape> EllipseShape::loadFrom(std::istream& s
         return nullptr;
     }
 
+    if (!std::isfinite(scaling_x) ||
+        !std::isfinite(scaling_y) ||
+        !std::isfinite(rotation) ||
+        !std::isfinite(translation_x) ||
+        !std::isfinite(translation_y))
+    {
+        return nullptr;
+    }
+
     auto shape = std::make_unique<EllipseShape>();
     shape->setScaling(Vec2F{scaling_x, scaling_y});
     shape->setRotation(rotation);

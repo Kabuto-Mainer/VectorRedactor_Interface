@@ -15,7 +15,7 @@ class IExport
 public:
     using Exporter = std::function<void(IDocument::TShape&, std::ostream&)>;
 
-    virtual bool add(Exporter exporter, const std::string& format)            = 0;
+    virtual bool add(Exporter exporter, const IDocument::TShape::TypeID id, const std::string& format)            = 0;
     virtual void exporter(const std::string& path, const std::string& format) = 0;
     virtual void exporter(std::ostream& stream, const std::string& format)    = 0;
 }; // class IExport

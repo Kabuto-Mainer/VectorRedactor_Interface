@@ -20,11 +20,6 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * A straight segment between two points. It is composed of the base shape and
- * the shared PolygonComponent only; the common point logic lives in
- * PolygonComponent / PointsSupport.
- */
 class LineShape final : public IDocument::TShape, public Document::ColorComponent, public PolygonComponent
 {
 public:

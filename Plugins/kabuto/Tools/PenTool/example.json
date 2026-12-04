@@ -1,0 +1,12 @@
+{
+    "icons": {
+        "pen": "assets/pen.png"
+    },
+    "toolbar": [
+        "pen"
+    ],
+    "active_tool": "pen",
+    "pen": {
+        "min_point_distance": 3.0
+    }
+}

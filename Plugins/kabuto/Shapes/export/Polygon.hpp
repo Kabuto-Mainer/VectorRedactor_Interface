@@ -27,12 +27,6 @@ namespace Kabuto
 namespace Shapes
 {
 
-/**
- * A closed, filled polygon. It is composed of the base shape and the shared
- * PolygonComponent, and additionally owns the tessellation used to fill the
- * outline: the point store and the editing hooks live in the component, the
- * triangle cache lives here (only the polygon needs it).
- */
 class PolygonShape final : public IDocument::TShape, public Document::ColorComponent, public PolygonComponent
 {
 public:

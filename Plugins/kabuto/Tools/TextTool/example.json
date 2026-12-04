@@ -1,0 +1,23 @@
+{
+    "icons": {
+        "text": "assets/text.png"
+    },
+    "toolbar": [
+        "text"
+    ],
+    "active_tool": "text",
+    "text": {
+        "fonts": [
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+        ],
+        "font_size": 28,
+        "padding": 4.0,
+        "line_spacing": 1.2,
+        "char_width_factor": 0.6,
+        "min_width": 32.0,
+        "min_height": 36.0
+    }
+}
