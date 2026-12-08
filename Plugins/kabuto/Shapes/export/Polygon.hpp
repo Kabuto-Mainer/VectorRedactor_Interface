@@ -63,7 +63,7 @@ public:
     void render() override;
 
     const std::vector<Vertex>& vertex() const;
-    bool contains(const Vec2F& local_point) const;
+    bool                       contains(const Vec2F& local_point) const;
 
 private:
     void update() const;

@@ -123,8 +123,8 @@ private:
 inline AddPolygonTool::AddPolygonTool(IDocument& document, IHistory& history, Common::IPalette& palette,
                                       ICamera& camera, IRenderer& renderer, IDocumentObjects& objects,
                                       AddPolygonSettings settings, OverlaySettings overlay_settings) :
-    document_(document), history_(history), palette_(palette), camera_(camera), renderer_(renderer),
-    objects_(objects), settings_(settings), overlay_settings_(overlay_settings)
+    document_(document), history_(history), palette_(palette), camera_(camera), renderer_(renderer), objects_(objects),
+    settings_(settings), overlay_settings_(overlay_settings)
 {
 }
 

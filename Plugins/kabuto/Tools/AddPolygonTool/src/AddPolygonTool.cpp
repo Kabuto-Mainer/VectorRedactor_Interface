@@ -25,13 +25,13 @@ constexpr const char* ICON_KEY = "polygon";
 
 extern "C" bool INIT_PACKAGE_FUNC_NAME()
 {
-    IDocument*        document     = Kabuto::Tools::queryInterface<IDocument>(IID_IDOCUMENT);
-    IToolManager*     tool_manager = Kabuto::Tools::queryInterface<IToolManager>(IID_TOOL_MANAGER);
-    Common::IPalette* palette      = Kabuto::Tools::queryInterface<Common::IPalette>(Common::IID_PALETTE);
-    Kabuto::ICamera*  camera       = Kabuto::Tools::queryInterface<Kabuto::ICamera>(Kabuto::IID_ICAMERA);
-    IRenderer*        renderer     = Kabuto::Tools::queryInterface<IRenderer>(IID_RENDERER);
-    IToolBar*         tool_bar     = Kabuto::Tools::queryInterface<IToolBar>(IID_TOOL_BAR);
-    Kabuto::IHistory* history      = Kabuto::Tools::queryInterface<Kabuto::IHistory>(Kabuto::IID_HISTORY);
+    IDocument*                document     = Kabuto::Tools::queryInterface<IDocument>(IID_IDOCUMENT);
+    IToolManager*             tool_manager = Kabuto::Tools::queryInterface<IToolManager>(IID_TOOL_MANAGER);
+    Common::IPalette*         palette      = Kabuto::Tools::queryInterface<Common::IPalette>(Common::IID_PALETTE);
+    Kabuto::ICamera*          camera       = Kabuto::Tools::queryInterface<Kabuto::ICamera>(Kabuto::IID_ICAMERA);
+    IRenderer*                renderer     = Kabuto::Tools::queryInterface<IRenderer>(IID_RENDERER);
+    IToolBar*                 tool_bar     = Kabuto::Tools::queryInterface<IToolBar>(IID_TOOL_BAR);
+    Kabuto::IHistory*         history      = Kabuto::Tools::queryInterface<Kabuto::IHistory>(Kabuto::IID_HISTORY);
     Kabuto::IDocumentObjects* objects =
         Kabuto::Tools::queryInterface<Kabuto::IDocumentObjects>(Kabuto::IID_DOCUMENT_OBJECTS);
 
@@ -53,7 +53,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     const Kabuto::Tools::ToolsConfig config = Kabuto::Tools::loadToolsConfig();
 
     auto tool = std::make_unique<Kabuto::Tools::AddPolygonTool>(*document, *history, *palette, *camera, *renderer,
-                                                               *objects, config.add_polygon, config.overlay);
+                                                                *objects, config.add_polygon, config.overlay);
 
     if (!Kabuto::Tools::addTool(*tool_manager, std::move(tool), TOOL_KEY))
     {

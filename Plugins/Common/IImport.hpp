@@ -15,9 +15,9 @@ class IImport
 public:
     using Importer = std::function<std::optional<std::unique_ptr<IDocument::TShape>>(std::istream&)>;
 
-    virtual bool add(Importer importer, const IDocument::TShape::TypeID id, const std::string& format)       = 0;
-    virtual void importFrom(const std::string& path)                     = 0;
-    virtual void import(std::ostream& stream, const std::string& format) = 0;
+    virtual bool add(Importer importer, const IDocument::TShape::TypeID id, const std::string& format) = 0;
+    virtual void importFrom(const std::string& path)                                                   = 0;
+    virtual void import(std::ostream& stream, const std::string& format)                               = 0;
 }; // class IImport
 
 } // namespace Common

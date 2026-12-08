@@ -51,10 +51,10 @@ private:
     Vec2F toGlobal(const Vec2F& local) const;
     bool  isClosing(const Vec2F& first_global) const;
 
-    IRenderer&          renderer_;
-    OverlaySettings     settings_;
-    float               close_distance_;
-    std::vector<Vec2F>  points_;
+    IRenderer&           renderer_;
+    OverlaySettings      settings_;
+    float                close_distance_;
+    std::vector<Vec2F>   points_;
     std::optional<Vec2F> cursor_;
 }; // class PolygonDraftOverlay
 
