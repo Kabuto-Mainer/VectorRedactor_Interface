@@ -5,6 +5,7 @@
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
 #include "Utils/Vec2F.hpp"
+#include "UIFW/UIFW.hpp"
 
 #include <cassert>
 #include <memory>

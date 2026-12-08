@@ -41,7 +41,6 @@ public:
     void render(const BoxF& box) const;
 
 private:
-    static constexpr auto FONT_FILENAME = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
     IRenderer::TextFormat text_format_;
 
     IRenderer::FontID font_;
