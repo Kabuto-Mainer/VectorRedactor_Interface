@@ -6,6 +6,8 @@
 #include "Interfaces/IRenderer.hpp"
 #include "Interfaces/Package.hpp"
 #include "UIFW/UIFW.hpp"
+#include "Utils/BoxF.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -28,6 +30,108 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
     return true;
 }
+
+namespace
+{
+
+constexpr auto CONFIG_FILENAME = "./MartAlx::Palette.json";
+
+static const struct Config
+{
+	public:
+		BoxF palette_placement = BoxF(Vec2F(1870.0F, 0.0F), Vec2F(1920.0F, 50.0F));
+		BoxF custom_color_popup_placement = BoxF(700.0F, 300.0F, 1050.0F, 800.0F);
+
+	public:
+		Config()
+		{
+			/* reading params from json */
+
+			Kabuto::IJSON *json = nullptr;
+			auto error = ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void **>(&json));
+
+			if(error == ApplicationCore::Error::SUCCESS)
+			{
+				auto parsed = json->parse(CONFIG_FILENAME);
+				if(parsed.has_value())
+				{
+					/* palette_placement */
+
+					auto parsed_palette_placement = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("palette_placement");
+					if(parsed_palette_placement.has_value())
+					{
+						auto array = parsed_palette_placement->getValue();
+						if(array.size() == 4)
+						{
+							auto lt_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto lt_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto rb_x = array[2]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto rb_y = array[3]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							if(lt_x && lt_y && rb_x && rb_y)
+							{
+								palette_placement = BoxF(lt_x->getValue(), lt_y->getValue(),
+										rb_x->getValue(), rb_y->getValue());
+							}
+							else
+							{
+								ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "palette_placement: invalid values");
+							}
+						}
+						else
+						{
+							ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "palette_placement: invalid array size");
+						}
+					}
+					else
+					{
+						ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "palette_placement isn't speceified, using default");
+					}
+
+					/* custom_color_popup_placement */
+
+					auto parsed_custom_color_popup_placement = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("custom_color_popup_placement");
+					if(parsed_custom_color_popup_placement.has_value())
+					{
+						auto array = parsed_custom_color_popup_placement->getValue();
+						if(array.size() == 4)
+						{
+							auto lt_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto lt_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto rb_x = array[2]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto rb_y = array[3]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							if(lt_x && lt_y && rb_x && rb_y)
+							{
+								custom_color_popup_placement = BoxF(lt_x->getValue(), lt_y->getValue(),
+										rb_x->getValue(), rb_y->getValue());
+							}
+							else
+							{
+								ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "custom_color_popup_placement: invalid values");
+							}
+						}
+						else
+						{
+							ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "custom_color_popup_placement: invalid array size");
+						}
+					}
+					else
+					{
+						ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "custom_color_popup_placement isn't speceified, using default");
+					}
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "There is no `%s` config, using defaults", CONFIG_FILENAME);
+				}
+			}
+			else
+			{
+				ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "IJSON isn't avaliable, using default params");
+			}
+		}
+} CONFIG;
+
+};
 
 /* Palette */
 
@@ -92,7 +196,7 @@ void Palette::Node::customColorButtonAction()
     const auto get_color_caption = [](const std::string& name, float color_value) -> UIFW::Text
     { return UIFW::Text(std::format("{} : {}", name, static_cast<uint8_t>(color_value))); };
 
-    auto window        = std::make_unique<UIFW::StandardWindow>(BoxF(700.0F, 300.0F, 1050.0F, 800.0F), "Select color");
+    auto window        = std::make_unique<UIFW::StandardWindow>(CONFIG.custom_color_popup_placement, "Select color");
     auto color_preview = std::make_unique<UIFW::ColorPreviewWindow>(BoxF(75.0F, 300.0F, 275.0F, 400.0F));
     auto color_preview_caption = std::make_unique<UIFW::TextWindow>(BoxF(85.0F, 400.0F, 275.0F, 450.0F));
     color_preview_caption->setText(UIFW::Text("Color preview"));
@@ -160,7 +264,7 @@ void Palette::Node::customColorButtonAction()
 }
 
 Palette::Node::Node() :
-    UIFW::FramedWindow(BoxF(Vec2F(1'870, 0), Vec2F(1'920, 50)), IRenderer::Color::LIGHT_GRAY) // 50x50
+    UIFW::FramedWindow(CONFIG.palette_placement) // 50x50
 {
     auto switcher = std::make_unique<UIFW::VerticalSwitcher>(BoxF(box().size()));
 
@@ -211,7 +315,7 @@ Palette::Node::Node() :
     switcher->connectOnSwitch(on_custom_color);
 
     auto new_box = box();
-    new_box.setBottom(box().top() + switcher->box().bottom() + 10.0F);
+    new_box.setBottom(box().top() + switcher->box().bottom());
     setBox(std::move(new_box));
 
     addChild(std::move(switcher));

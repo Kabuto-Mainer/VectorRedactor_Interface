@@ -16,10 +16,10 @@
 #include <string>
 #include <variant>
 
-constexpr auto CONFIG_FILENAME = "./MartAlx::UIFW.json";
-
 namespace
 {
+
+constexpr auto CONFIG_FILENAME = "./MartAlx::UIFW.json";
 
 const struct Config
 {
