@@ -29,17 +29,6 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     return true;
 }
 
-namespace
-{
-
-struct Config
-{
-	public:
-		Config();
-};
-
-}
-
 /* Palette */
 
 Palette::Palette()

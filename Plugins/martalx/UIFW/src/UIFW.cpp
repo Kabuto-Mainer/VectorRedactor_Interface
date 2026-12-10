@@ -23,81 +23,104 @@ namespace
 
 const struct Config
 {
-	public:
-		IRenderer::FontID font;
-		Vec2F close_button_size = { 20.0F, 20.0F };
-
-	private:
-		static IRenderer::FontID configurateFont(std::optional<const Kabuto::IJSON::Value &> parsed);
-		static Vec2F configurateCloseButtonSize(std::optional<const Kabuto::IJSON::Value &> parsed);
-
-	public:
+	IRenderer::FontID font;
+	Vec2F close_button_size = { 20.0F, 20.0F };
 
 	Config()
 	{
+		/* reading params from json */
+
+		std::string font_filename = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
+
 		Kabuto::IJSON *json = nullptr;
 		auto error = ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void **>(&json));
+
 		if(error == ApplicationCore::Error::SUCCESS)
 		{
 			auto parsed = json->parse(CONFIG_FILENAME);
 			if(parsed.has_value())
 			{
+				/* font */
+
+				auto parsed_font = parsed->get<Kabuto::IJSON::TypeValue::STRING>("font");
+				if(parsed_font.has_value())
+				{
+					font_filename = parsed_font->getValue();
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font isn't speceified, using default");
+				}
+
+				IRenderer *renderer = nullptr;
+				error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+				assert(error == ApplicationCore::Error::SUCCESS);
+
+				auto loaded_font = renderer->loadFont(parsed_font->getValue());
+				if(loaded_font.has_value())
+				{
+					font = *loaded_font;
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font '%s' can't be loaded", parsed_font->getValue().c_str());
+				}
+				/* close_button_size */
+
+				auto parsed_close_button_size = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("close_button_size");
+				if(parsed_close_button_size.has_value())
+				{
+					auto array = parsed_close_button_size->getValue();
+					if(array.size() == 2)
+					{
+						auto size_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+						auto size_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+						if(size_x.has_value() && size_y.has_value())
+						{
+							close_button_size = Vec2F(size_x->getValue(), size_y->getValue());
+						}
+						else
+						{
+							ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size: invalid values");
+						}
+					}
+					else
+					{
+						ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size: invalid array size");
+					}
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size isn't speceified, using default");
+				}
 			}
+			else
+			{
+				ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "There is no `%s` config, using defaults", CONFIG_FILENAME);
+			}
+		}
+		else
+		{
+			ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "IJSON isn't avaliable, using default params");
+		}
+
+		/* configuring */
+
+		IRenderer *renderer = nullptr;
+		error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+		assert(error == ApplicationCore::Error::SUCCESS);
+
+		auto loaded_font = renderer->loadFont(font_filename);
+		if(loaded_font.has_value())
+		{
+			font = *loaded_font;
+		}
+		else
+		{
+			ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "no one font is loaded!");
 		}
 	}
 } CONFIG;
-
-IRenderer::FontID Config::configurateFont(std::optional<const Kabuto::IJSON::Value &> parsed)
-{
-	/* default font */
-	auto font_filename = std::string("/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf");
-
-	auto parsed_font = parsed.get<Kabuto::IJSON::TypeValue::STRING>("font");
-	if(parsed_font.has_value())
-	{
-		font_filename = parsed_font->getValue();
-	}
-	else
-	{
-		ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font isn't speceified, using default");
-	}
-
-	IRenderer *renderer = nullptr;
-	auto error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
-	assert(error == ApplicationCore::Error::SUCCESS);
-
-	auto loaded_font = renderer->loadFont(font_filename);
-	if(loaded_font.has_value())
-	{
-		return *loaded_font;
-	}
-
-	ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font '%s' can't be loaded", parsed_font->getValue().c_str());
-	return static_cast<IRenderer::FontID>(0);
-}
-
-Vec2F Config::configurateCloseButtonSize(const Kabuto::IJSON::Value &parsed)
-{
-	static const auto default_close_button_size = Vec2F(20.0F, 20.0F);
-
-	auto parsed_close_button_size = parsed.get<Kabuto::IJSON::TypeValue::ARRAY>("close_button_size");
-	if(parsed_close_button_size.has_value())
-	{
-		auto array = parsed_close_button_size->getValue();
-		if(array.size() == 2)
-		{
-			auto size_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-			auto size_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-			if(size_x.has_value() && size_y.has_value())
-			{
-				return Vec2F(size_x->getValue(), size_y->getValue());
-			}
-		}
-	}
-
-	ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size isn't speceified, using default");
-	return default_close_button_size;
-}
 
 };
 
