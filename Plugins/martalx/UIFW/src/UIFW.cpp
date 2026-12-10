@@ -4,6 +4,7 @@
 #include "Interfaces/IInputPump.hpp"
 #include "Interfaces/IRenderer.hpp"
 #include "Common/IPalette.hpp"
+#include "kabuto/JSON/export/IJSON.hpp"
 #include "StatusBar/IStatusBar.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/TObject.hpp"
@@ -14,6 +15,120 @@
 #include <memory>
 #include <string>
 #include <variant>
+
+namespace
+{
+
+constexpr auto CONFIG_FILENAME = "./MartAlx::UIFW.json";
+
+const struct Config
+{
+	IRenderer::FontID font;
+	Vec2F close_button_size = { 20.0F, 20.0F };
+
+	Config()
+	{
+		/* reading params from json */
+
+		std::string font_filename = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Medium.ttf";
+
+		Kabuto::IJSON *json = nullptr;
+		auto error = ApplicationCore::instance().queryInterface(Kabuto::IID_JSON, reinterpret_cast<void **>(&json));
+
+		if(error == ApplicationCore::Error::SUCCESS)
+		{
+			auto parsed = json->parse(CONFIG_FILENAME);
+			if(parsed.has_value())
+			{
+				/* font */
+
+				auto parsed_font = parsed->get<Kabuto::IJSON::TypeValue::STRING>("font");
+				if(parsed_font.has_value())
+				{
+					font_filename = parsed_font->getValue();
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font isn't speceified, using default");
+				}
+
+				IRenderer *renderer = nullptr;
+				error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+				assert(error == ApplicationCore::Error::SUCCESS);
+
+				auto loaded_font = renderer->loadFont(parsed_font->getValue());
+				if(loaded_font.has_value())
+				{
+					font = *loaded_font;
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font '%s' can't be loaded", parsed_font->getValue().c_str());
+				}
+				/* close_button_size */
+
+				auto parsed_close_button_size = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("close_button_size");
+				if(parsed_close_button_size.has_value())
+				{
+					auto array = parsed_close_button_size->getValue();
+					if(array.size() == 2)
+					{
+						auto size_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+						auto size_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+						if(size_x.has_value() && size_y.has_value())
+						{
+							close_button_size = Vec2F(size_x->getValue(), size_y->getValue());
+						}
+						else
+						{
+							ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size: invalid values");
+						}
+					}
+					else
+					{
+						ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size: invalid array size");
+					}
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size isn't speceified, using default");
+				}
+			}
+			else
+			{
+				ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "There is no `%s` config, using defaults", CONFIG_FILENAME);
+			}
+		}
+		else
+		{
+			ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "IJSON isn't avaliable, using default params");
+		}
+
+		/* configuring */
+
+		IRenderer *renderer = nullptr;
+		error = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void **>(&renderer));
+		assert(error == ApplicationCore::Error::SUCCESS);
+
+		auto loaded_font = renderer->loadFont(font_filename);
+		if(loaded_font.has_value())
+		{
+			font = *loaded_font;
+		}
+		else
+		{
+			ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "no one font is loaded!");
+		}
+	}
+} CONFIG;
+
+};
+
+// ISSUE: renderText returns textureID that can be rendered
+// using renderTexture
+// So, SDL renders text first to texture.
+// We can blend text with other textures,
+// we can keep it.
 
 using namespace MartAlx::UIFW;
 
@@ -66,18 +181,7 @@ void Icon::render(const BoxF& box) const
 
 Text::Text(const std::string& str /* = "" */, const IRenderer::Color& color /* = IRenderer::Color::BLACK*/)
 {
-    IRenderer* renderer = nullptr;
-    auto       error    = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
-    assert(error == ApplicationCore::Error::SUCCESS);
-
-    auto font = renderer->loadFont(FONT_FILENAME);
-    if (!font.has_value())
-    {
-        ApplicationCore::log(ApplicationCore::LogLevel::ERROR, "Failed to load font '%s'", FONT_FILENAME);
-        return;
-    }
-
-    font_  = *font;
+    font_  = CONFIG.font;
     str_   = str;
     color_ = color;
 }
@@ -195,9 +299,8 @@ StandardWindow::StandardWindow(const BoxF& box, const std::string& caption /* = 
                                const IRenderer::Color& background /* = IRenderer::Color::LIGHT_GRAY */) :
     FramedWindow(box, background), caption_(caption)
 {
-    const auto close_button_size = Vec2F(20.0F, 20.0F);
     const auto close_button_box =
-        BoxF(Vec2F(box.size().x() - close_button_size.x(), 0), Vec2F(box.size().x(), close_button_size.y()));
+        BoxF(Vec2F(box.size().x() - CONFIG.close_button_size.x(), 0), Vec2F(box.size().x(), CONFIG.close_button_size.y()));
 
     auto close_button = std::make_unique<StandardButton>(close_button_box, Icon("./images/close.png"));
     close_button->connectOnPress([this]() { close(); });
