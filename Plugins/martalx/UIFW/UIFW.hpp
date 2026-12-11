@@ -41,8 +41,6 @@ public:
     void render(const BoxF& box) const;
 
 private:
-    IRenderer::TextFormat text_format_;
-
     IRenderer::FontID font_;
     std::string       str_;
     IRenderer::Color  color_;
@@ -93,13 +91,10 @@ public:
     void connectAtClosing(std::function<void()> callback);
 
     bool processEvent(const IInputPump::Event& event) override;
-    void render() override;
 
 private:
-    Signal<> at_closing_;
-    Text     caption_;
-
     void close() const;
+    Signal<> at_closing_;
 };
 
 class ColorPreviewWindow : public FramedWindow
@@ -136,22 +131,29 @@ public:
         NORMAL,
         HOVERED,
         PRESSED,
+	DRAGGING,
     };
 
-    AButton() = default;
+    [[deprecated]] AButton() = default;
     explicit AButton(const BoxF& box);
 
     State state() const;
     void  connectOnPress(std::function<void()> callback);
     void  connectOnHover(std::function<void()> callback);
+    /* NOTE: callback takes delta mouse position */
+    void connectOnDrag(std::function<void(const Vec2F&)> callback);
 
     void render() override = 0;
     bool processEvent(const IInputPump::Event& event) override;
 
 private:
     State    state_ = State::NORMAL;
+
     Signal<> on_press_;
     Signal<> on_hover_;
+    Signal<const Vec2F &> on_drag_;
+
+    Vec2F old_cursor_pos_;
 };
 
 class TexturedButton : public AButton
@@ -200,17 +202,26 @@ private:
     std::function<bool()> is_toggled_;
 };
 
-class MoveableButton : public StandardButton
+// FIXME: Diamond proplem: can't be inherited from FramedWindow
+class DraggableWindow : public AButton
+{
+	public:
+		explicit DraggableWindow(const BoxF& box, const IRenderer::Color& background = IRenderer::Color::LIGHT_GRAY);
+
+		void setBackground(const IRenderer::Color& background) const;
+
+		void render() override;
+
+	private:
+		ID window_id_;
+};
+
+class [[deprecated]] MoveableButton : public StandardButton
 {
 public:
     MoveableButton(const BoxF& box, const Icon& icon);
 
     void move(const Vec2F& center);
-    void connectOnMotion(std::function<void(const Vec2F&)> callback);
-    bool processEvent(const IInputPump::Event& event) override;
-
-private:
-    Signal<const Vec2F&> on_motion_;
 };
 
 class ASwitcher : public TWidget
@@ -230,6 +241,7 @@ public:
 
     virtual ID addButton(const Icon& icon) = 0;
     void       connectOnSwitch(std::function<void(ID)> callback);
+    // FIXME: onHover changed
     void       connectOnHover(std::function<void(ID)> callback);
 
     void render() override final;
@@ -277,7 +289,7 @@ private:
     Signal<float> on_tuning_;
 };
 
-class CaptionedSlider : public Slider
+class [[deprecated]] CaptionedSlider : public Slider
 {
 public:
     using CaptionCallback = Text();

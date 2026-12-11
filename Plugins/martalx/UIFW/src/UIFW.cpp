@@ -16,6 +16,8 @@
 #include <string>
 #include <variant>
 
+/* Config */
+
 namespace
 {
 
@@ -25,6 +27,7 @@ const struct Config
 {
 	IRenderer::FontID font;
 	Vec2F close_button_size = { 20.0F, 20.0F };
+	float window_title_height = 30.0F;
 
 	Config()
 	{
@@ -65,6 +68,7 @@ const struct Config
 				{
 					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "font '%s' can't be loaded", parsed_font->getValue().c_str());
 				}
+
 				/* close_button_size */
 
 				auto parsed_close_button_size = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("close_button_size");
@@ -92,6 +96,17 @@ const struct Config
 				else
 				{
 					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "close_button_size isn't speceified, using default");
+				}
+
+				/* window_title_height */
+				auto parsed_window_title_height = parsed->get<Kabuto::IJSON::TypeValue::FLOAT>("window_title_height");
+				if(parsed_window_title_height.has_value())
+				{
+					window_title_height = parsed_window_title_height->getValue();
+				}
+				else
+				{
+					ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "window_title_height isn't speceified, using default");
 				}
 			}
 			else
@@ -207,13 +222,15 @@ void Text::clear()
 
 void Text::render(const BoxF& box) const
 {
-    const auto font_size_pt = static_cast<int>(0.90F * std::min(1.7F * box.size().x() / str_.length(), box.size().y()));
+    //const auto font_size_pt = static_cast<int>(0.90F * std::min(1.7F * box.size().x() / str_.length(), box.size().y()));
+
+    const auto font_size_pt = static_cast<int>(0.8F*box.size().y());
 
     IRenderer* renderer = nullptr;
     auto       error    = ApplicationCore::instance().queryInterface(IID_RENDERER, reinterpret_cast<void**>(&renderer));
     assert(error == ApplicationCore::Error::SUCCESS);
 
-    renderer->renderText(color_, box, str_, IRenderer::TextFormat{.font = font_, .font_size = font_size_pt});
+    renderer->renderText(color_, box, str_, IRenderer::TextFormat{ .font = font_, .font_size = font_size_pt, .h_align=IRenderer::TextHAlign::CENTER, .w_align=IRenderer::TextWAlign::CENTER });
 }
 
 /* BlankWindow */
@@ -287,7 +304,31 @@ void TextWindow::render()
     text_.render(::globalBox(*this));
 }
 
-/* CloseableWindow */
+/* DraggableWindow */
+
+DraggableWindow::DraggableWindow(const BoxF& box, const IRenderer::Color& background/* = IRenderer::Color::LIGHT_GRAY */)
+	: AButton(box)
+{
+	auto window = std::make_unique<FramedWindow>(box, background);
+	window_id_ = window->id();
+
+	addChild(std::move(window));
+}
+
+void DraggableWindow::setBackground(const IRenderer::Color &background) const
+{
+	auto *found = static_cast<FramedWindow *>(ApplicationCore::instance().findObject(window_id_));
+	assert(found);
+
+	found->setBackground(background);
+}
+
+void DraggableWindow::render()
+{
+	renderChildren();
+}
+
+/* StandardWindow */
 
 void StandardWindow::close() const
 {
@@ -295,16 +336,31 @@ void StandardWindow::close() const
     ApplicationCore::instance().removeObject(this->id());
 }
 
-StandardWindow::StandardWindow(const BoxF& box, const std::string& caption /* = "" */,
-                               const IRenderer::Color& background /* = IRenderer::Color::LIGHT_GRAY */) :
-    FramedWindow(box, background), caption_(caption)
+StandardWindow::StandardWindow(const BoxF& box, const std::string& caption /* = "" */, const IRenderer::Color& background /* = IRenderer::Color::LIGHT_GRAY */) :
+    FramedWindow(box, background)
 {
-    const auto close_button_box =
-        BoxF(Vec2F(box.size().x() - CONFIG.close_button_size.x(), 0), Vec2F(box.size().x(), CONFIG.close_button_size.y()));
+    /* window title */
+	// TODO: json color
+    auto header = std::make_unique<DraggableWindow>(BoxF(0.0F, 0.0F, box.size().x(), CONFIG.window_title_height), IRenderer::Color::GRAY);
 
-    auto close_button = std::make_unique<StandardButton>(close_button_box, Icon("./images/close.png"));
+    auto title = std::make_unique<TextWindow>(BoxF(0.0F, 0.0F, box.size().x() - CONFIG.close_button_size.x(), 0.5F*CONFIG.window_title_height));
+    title->setText(Text(caption));
+    header->addChild(std::move(title));
+
+    auto close_button = std::make_unique<StandardButton>(BoxF(box.size().x() - CONFIG.close_button_size.x(), 0.0F, box.size().x(), CONFIG.close_button_size.y()), Icon("./images/close.png"));
     close_button->connectOnPress([this]() { close(); });
-    addChild(std::move(close_button));
+    header->addChild(std::move(close_button));
+
+    const auto on_drag = [this](const Vec2F &dpos) -> void
+    {
+	    ApplicationCore::log(ApplicationCore::LogLevel::OK, "dpos = {%g, %g}", dpos.x(), dpos.y());
+	    auto new_box = this->box();
+	    new_box.setCenter(new_box.center() + dpos);
+	    this->setBox(new_box);
+    };
+    header->connectOnDrag(on_drag);
+
+    addChild(std::move(header));
 }
 
 bool StandardWindow::processEvent(const IInputPump::Event& event)
@@ -329,17 +385,6 @@ bool StandardWindow::processEvent(const IInputPump::Event& event)
     }
 
     return false;
-}
-
-void StandardWindow::render()
-{
-    FramedWindow::render();
-
-    const auto caption_size_y = 20.0F;
-    const auto caption_box    = BoxF(mapLocalToGlobal(Vec2F(0.25F * box().size().x(), 0)),
-                                     mapLocalToGlobal(Vec2F(0.75F * box().size().x(), caption_size_y)));
-
-    caption_.render(caption_box);
 }
 
 void StandardWindow::connectAtClosing(std::function<void()> callback)
@@ -437,8 +482,27 @@ bool AButton::processEvent(const IInputPump::Event& event)
 
     const auto& event_mouse = std::get<IInputPump::EventMouse>(event);
 
+    /* NOTE: Cursor hitting is not important in DRAGGING */
+    if(state_ == State::DRAGGING)
+    {
+	    ApplicationCore::log(ApplicationCore::LogLevel::OK, "DRAGGING");
+	    switch(event_mouse.type())
+	    {
+		    case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
+			    break;
+
+		    case IInputPump::EventMouse::Type::MOTION:
+			    on_drag_(event_mouse.cursorPos() - old_cursor_pos_);
+			    old_cursor_pos_ = event_mouse.cursorPos();
+			    [[fallthrough]];
+		    default:
+			    return true;
+	    }
+    }
+
     if (BoxF(Vec2F(0, 0), box().size()).contains(mapGlobalToLocal(event_mouse.cursorPos())))
     {
+	ApplicationCore::log(ApplicationCore::LogLevel::OK, "button processEvent: contains");
         switch (event_mouse.type())
         {
             case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
@@ -447,6 +511,7 @@ bool AButton::processEvent(const IInputPump::Event& event)
                     case State::NORMAL:
                     case State::HOVERED:
                         state_ = State::PRESSED;
+			old_cursor_pos_ = event_mouse.cursorPos();
                         break;
 
                     case State::PRESSED:
@@ -462,6 +527,7 @@ bool AButton::processEvent(const IInputPump::Event& event)
                         on_press_();
                         [[fallthrough]];
                     case State::NORMAL:
+		    case State::DRAGGING:
                         state_ = State::HOVERED;
                         break;
 
@@ -488,6 +554,10 @@ bool AButton::processEvent(const IInputPump::Event& event)
                         return false;
 
                     case State::PRESSED:
+			ApplicationCore::log(ApplicationCore::LogLevel::OK, "PRESSED->DRAGGING");
+			state_ = State::DRAGGING;
+			break;
+
                     case State::HOVERED:
                         break;
 
@@ -515,6 +585,11 @@ void AButton::connectOnPress(std::function<void()> callback)
 void AButton::connectOnHover(std::function<void()> callback)
 {
     on_hover_.subscribe(callback);
+}
+
+void AButton::connectOnDrag(std::function<void (const Vec2F &)> callback)
+{
+	on_drag_.subscribe(callback);
 }
 
 /* TexturedButton */
@@ -556,10 +631,8 @@ void TexturedButton::render()
 
 /* StandardButton */
 
-StandardButton::StandardButton(const BoxF& box, const Icon& icon) : icon_(icon)
-{
-    setBox(box);
-}
+StandardButton::StandardButton(const BoxF& box, const Icon& icon) : AButton(box), icon_(icon)
+{ }
 
 StandardButton::StandardButton(const Icon& icon) : StandardButton(BoxF{}, icon)
 {
@@ -577,6 +650,7 @@ void StandardButton::render()
         case State::NORMAL:
             tone = NORMAL_TONE;
             break;
+	case State::DRAGGING:
         case State::HOVERED:
             tone = HOVERED_TONE;
             break;
@@ -597,6 +671,8 @@ void StandardButton::render()
 
     renderer->renderRect(tone, ::globalBox(*this));
     renderer->renderRectLines(IRenderer::Color::DARK_GRAY, ::globalBox(*this));
+
+    renderChildren();
 }
 
 /* ToggleButton */
@@ -645,29 +721,6 @@ void MoveableButton::move(const Vec2F& center)
     auto new_box = box();
     new_box.setCenter(center);
     setBox(new_box);
-}
-
-void MoveableButton::connectOnMotion(std::function<void(const Vec2F&)> callback)
-{
-    on_motion_.subscribe(callback);
-}
-
-bool MoveableButton::processEvent(const IInputPump::Event& event)
-{
-    if (!std::holds_alternative<IInputPump::EventMouse>(event))
-    {
-        return false;
-    }
-
-    const auto& event_mouse = std::get<IInputPump::EventMouse>(event);
-
-    if (state() == State::PRESSED && event_mouse.type() == IInputPump::EventMouse::Type::MOTION)
-    {
-        on_motion_(event_mouse.cursorPos());
-        return true;
-    }
-
-    return StandardButton::processEvent(event);
 }
 
 /* ASwitcher */
@@ -775,34 +828,35 @@ Slider::Slider(const Vec2F& left_top, float value /* = 0.0F */) :
     slider_button_id_  = slider_button->id();
     slider_button->move(Vec2F(button_pos_x, min_button_pos_y + (1.0F - value) * (max_button_pos_y - min_button_pos_y)));
 
-    const auto on_motion = [this, button_pos_x, min_button_pos_y, max_button_pos_y](const Vec2F& cursor) -> void
+    const auto on_drag = [this, button_pos_x, min_button_pos_y, max_button_pos_y](const Vec2F& dpos) -> void
     {
-        const auto cursor_local_y = mapGlobalToLocal(cursor).y();
+        //const auto cursor_local_y = mapGlobalToLocal(cursor).y();
 
-        Vec2F new_button_pos = Vec2F(button_pos_x);
-        if (cursor_local_y < min_button_pos_y)
+        auto* slider_button = static_cast<MoveableButton*>(ApplicationCore::instance().findObject(slider_button_id_));
+        assert(slider_button);
+
+	auto new_button_pos_y = slider_button->box().center().y() + dpos.y();
+
+        if (new_button_pos_y < min_button_pos_y)
         {
-            new_button_pos.setY(min_button_pos_y);
+	    new_button_pos_y = min_button_pos_y;
             value_ = 1.0F;
         }
-        else if (cursor_local_y > max_button_pos_y)
+        else if (new_button_pos_y > max_button_pos_y)
         {
-            new_button_pos.setY(max_button_pos_y);
+	    new_button_pos_y = max_button_pos_y;
             value_ = 0.0F;
         }
         else
         {
-            new_button_pos.setY(cursor_local_y);
-            value_ = (max_button_pos_y - cursor_local_y) / (max_button_pos_y - min_button_pos_y);
+            value_ = (max_button_pos_y - new_button_pos_y) / (max_button_pos_y - min_button_pos_y);
         }
 
-        auto* slider_button = static_cast<MoveableButton*>(ApplicationCore::instance().findObject(slider_button_id_));
-        assert(slider_button);
-        slider_button->move(new_button_pos);
+        slider_button->move(Vec2F(button_pos_x, new_button_pos_y));
 
         on_tuning_(value_);
     };
-    slider_button->connectOnMotion(on_motion);
+    slider_button->connectOnDrag(on_drag);
 
     addChild(std::move(slider_button));
 }
