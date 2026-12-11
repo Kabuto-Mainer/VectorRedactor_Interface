@@ -6,6 +6,7 @@
 #include "export/BezierShape.hpp"
 #include "export/Components.hpp"
 #include "export/EllipseShape.hpp"
+#include "export/ImageShape.hpp"
 #include "export/LineShape.hpp"
 #include "export/PenStrokeShape.hpp"
 #include "export/Polygon.hpp"
@@ -1102,6 +1103,17 @@ void writeText(std::ostream& stream, const Shapes::TextShape& shape)
     stream << '>' << escapeXml(shape.text()) << "</text>\n";
 }
 
+/* ====================== image ====================== */
+
+void writeImage(std::ostream& stream, const Shapes::ImageShape& shape)
+{
+    stream << "<image x=\"-0.5\" y=\"-0.5\" width=\"1\" height=\"1\"";
+    stream << " href=\"" << escapeXml(shape.path()) << '"';
+    writeTransformAttribute(stream, shape.scaling(), shape.rotation(), shape.translation());
+    writeTypeAttribute(stream, shape.tid());
+    stream << "/>\n";
+}
+
 /* ====================== loaders ====================== */
 
 bool loadRectangleImpl(const SvgElement& element, std::unique_ptr<IDocument::TShape>& out)
@@ -1392,6 +1404,54 @@ bool loadTextImpl(const SvgElement& element, std::unique_ptr<IDocument::TShape>&
     return true;
 }
 
+bool loadImageImpl(const SvgElement& element, std::unique_ptr<IDocument::TShape>& out)
+{
+    if (!matchesType(element, Shapes::ImageShape::IMAGE_SHAPE_ID, "image"))
+    {
+        return false;
+    }
+
+    const std::string* href = findAttribute(element, "href");
+    if (href == nullptr)
+    {
+        href = findAttribute(element, "xlink:href");
+    }
+
+    if (href == nullptr || href->empty())
+    {
+        return false;
+    }
+
+    const float x      = floatAttribute(element, "x", 0.0F);
+    const float y      = floatAttribute(element, "y", 0.0F);
+    const float width  = floatAttribute(element, "width", 1.0F);
+    const float height = floatAttribute(element, "height", 1.0F);
+
+    if (!std::isfinite(x) ||
+        !std::isfinite(y) ||
+        !std::isfinite(width) ||
+        !std::isfinite(height) ||
+        width == 0.0F ||
+        height == 0.0F)
+    {
+        return false;
+    }
+
+    Matrix3F transform;
+    if (!parseTransformAttribute(element, transform))
+    {
+        return false;
+    }
+
+    auto shape = std::make_unique<Shapes::ImageShape>(*href);
+
+    const Matrix3F base = Matrix3F::translation(x + width * 0.5F, y + height * 0.5F) * Matrix3F::scaling(width, height);
+
+    shape->setTransform(transform * base);
+    out = std::move(shape);
+    return true;
+}
+
 } // namespace
 
 /* ====================== public API ====================== */
@@ -1438,6 +1498,12 @@ void save(const Shapes::TextShape& shape, std::ostream& stream)
     writeText(stream, shape);
 }
 
+void save(const Shapes::ImageShape& shape, std::ostream& stream)
+{
+    stream << std::setprecision(std::numeric_limits<float>::max_digits10);
+    writeImage(stream, shape);
+}
+
 std::optional<std::unique_ptr<IDocument::TShape>> loadRectangle(std::istream& stream)
 {
     return runLoad(stream, loadRectangleImpl);
@@ -1471,6 +1537,11 @@ std::optional<std::unique_ptr<IDocument::TShape>> loadPenStroke(std::istream& st
 std::optional<std::unique_ptr<IDocument::TShape>> loadText(std::istream& stream)
 {
     return runLoad(stream, loadTextImpl);
+}
+
+std::optional<std::unique_ptr<IDocument::TShape>> loadImage(std::istream& stream)
+{
+    return runLoad(stream, loadImageImpl);
 }
 
 } // namespace SVG

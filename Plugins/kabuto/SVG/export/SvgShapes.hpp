@@ -19,6 +19,7 @@ class LineShape;
 class BezierShape;
 class PenStrokeShape;
 class TextShape;
+class ImageShape;
 
 } // namespace Shapes
 
@@ -42,6 +43,7 @@ void save(const Shapes::LineShape& shape, std::ostream& stream);
 void save(const Shapes::BezierShape& shape, std::ostream& stream);
 void save(const Shapes::PenStrokeShape& shape, std::ostream& stream);
 void save(const Shapes::TextShape& shape, std::ostream& stream);
+void save(const Shapes::ImageShape& shape, std::ostream& stream);
 
 std::optional<std::unique_ptr<IDocument::TShape>> loadRectangle(std::istream& stream);
 std::optional<std::unique_ptr<IDocument::TShape>> loadEllipse(std::istream& stream);
@@ -50,6 +52,7 @@ std::optional<std::unique_ptr<IDocument::TShape>> loadLine(std::istream& stream)
 std::optional<std::unique_ptr<IDocument::TShape>> loadBezier(std::istream& stream);
 std::optional<std::unique_ptr<IDocument::TShape>> loadPenStroke(std::istream& stream);
 std::optional<std::unique_ptr<IDocument::TShape>> loadText(std::istream& stream);
+std::optional<std::unique_ptr<IDocument::TShape>> loadImage(std::istream& stream);
 
 } // namespace SVG
 

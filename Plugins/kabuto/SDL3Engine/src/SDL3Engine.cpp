@@ -1189,6 +1189,29 @@ void SDL3Engine::renderTexture(const TextureID& texture, const BoxF& box, float 
     }
 }
 
+std::optional<Vec2F> SDL3Engine::textureSize(IRenderer::TextureID texture) const
+{
+    const auto found = textures_.find(texture);
+    if (found == textures_.end())
+    {
+        return std::nullopt;
+    }
+
+    float width  = 0.0F;
+    float height = 0.0F;
+
+    if (!SDL_GetTextureSize(found->second, &width, &height) ||
+        !std::isfinite(width) ||
+        !std::isfinite(height) ||
+        width <= 0.0F ||
+        height <= 0.0F)
+    {
+        return std::nullopt;
+    }
+
+    return Vec2F{width, height};
+}
+
 void SDL3Engine::renderEllipse(const Color& color, const BoxF& box, float angle)
 {
     assert(renderer_);
@@ -1625,6 +1648,13 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
 
     if (ApplicationCore::instance().registerInterface(
             Common::IID_RENDERER_EX1, static_cast<Common::IRendererEx1*>(&engine)
+        ) != ApplicationCore::Error::SUCCESS)
+    {
+        return false;
+    }
+
+    if (ApplicationCore::instance().registerInterface(
+            Kabuto::IID_ITEXTURE_INFO, static_cast<Kabuto::ITextureInfo*>(&engine)
         ) != ApplicationCore::Error::SUCCESS)
     {
         return false;

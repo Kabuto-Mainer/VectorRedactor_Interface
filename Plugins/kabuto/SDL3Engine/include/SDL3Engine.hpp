@@ -6,6 +6,7 @@
 #include "Interfaces/Package.hpp"
 #include "Utils/BoxF.hpp"
 #include "Utils/Vec2F.hpp"
+#include "export/ITextureInfo.hpp"
 
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
@@ -26,7 +27,7 @@ namespace Kabuto
 namespace Engine
 {
 
-class SDL3Engine final : public IRenderer, public IInputPump, public Common::IRendererEx1
+class SDL3Engine final : public IRenderer, public IInputPump, public Common::IRendererEx1, public ITextureInfo
 {
 private:
     struct Font
@@ -150,6 +151,10 @@ public:
     /* from IInputPump */
 
     std::optional<Event> pollEvent() override;
+
+    /* from ITextureInfo */
+
+    std::optional<Vec2F> textureSize(IRenderer::TextureID texture) const override;
 }; // class SDL3Engine
 
 }; // namespace Engine

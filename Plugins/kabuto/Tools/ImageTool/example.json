@@ -1,0 +1,12 @@
+{
+    "icons": {
+        "image": "assets/image.png"
+    },
+    "toolbar": [
+        "image"
+    ],
+    "active_tool": "image",
+    "image": {
+        "min_drag_size": 4.0
+    }
+}

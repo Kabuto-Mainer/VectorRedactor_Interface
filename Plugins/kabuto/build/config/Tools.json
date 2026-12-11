@@ -14,7 +14,8 @@
         "eraser": "assets/eraser.png",
         "rect": "assets/rect.png",
         "line": "assets/line.png",
-        "text": "assets/text.png"
+        "text": "assets/text.png",
+        "image": "assets/image.png"
     },
     "toolbar": [
         "select",
@@ -24,6 +25,7 @@
         "bezier",
         "pen",
         "text",
+        "image",
         "edit_polygon",
         "eraser",
         "delete_shape",
@@ -90,6 +92,9 @@
         "char_width_factor": 0.6,
         "min_width": 32.0,
         "min_height": 36.0
+    },
+    "image": {
+        "min_drag_size": 4.0
     },
     "eraser": {
         "default_radius": 14.0,

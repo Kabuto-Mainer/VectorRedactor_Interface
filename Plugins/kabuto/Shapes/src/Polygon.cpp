@@ -5,6 +5,7 @@
 #include "Interfaces/Package.hpp"
 #include "export/BezierShape.hpp"
 #include "export/EllipseShape.hpp"
+#include "export/ImageShape.hpp"
 #include "export/LineShape.hpp"
 #include "export/PenStrokeShape.hpp"
 #include "export/RectangleShape.hpp"
@@ -53,6 +54,7 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
     registerShape<Kabuto::Shapes::BezierShape>(*factory, Kabuto::Shapes::BezierShape::BEZIER_SHAPE_ID);
     registerShape<Kabuto::Shapes::PenStrokeShape>(*factory, Kabuto::Shapes::PenStrokeShape::PEN_STROKE_SHAPE_ID);
     registerShape<Kabuto::Shapes::TextShape>(*factory, Kabuto::Shapes::TextShape::TEXT_SHAPE_ID);
+    registerShape<Kabuto::Shapes::ImageShape>(*factory, Kabuto::Shapes::ImageShape::IMAGE_SHAPE_ID);
 
     return true;
 }

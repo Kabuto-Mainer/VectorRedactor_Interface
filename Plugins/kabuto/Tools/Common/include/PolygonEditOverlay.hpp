@@ -22,15 +22,6 @@ namespace Kabuto
 namespace Tools
 {
 
-/**
- * Draws the vertex handles of the edited polygon.
- *
- * The layer is a plain TObject added to the document node, so it is rendered
- * together with the shapes but is not visited by the document hit-test or by
- * the shape factory serialization. Every handle is a regular EllipseShape in
- * the object tree; the layer only keeps their screen size constant and updates
- * their positions from the edited polygon.
- */
 class PolygonEditOverlay final : public TObject
 {
 public:

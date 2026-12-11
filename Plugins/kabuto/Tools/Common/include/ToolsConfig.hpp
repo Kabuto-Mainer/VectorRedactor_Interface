@@ -81,6 +81,11 @@ struct TextSettings
     float                    min_height        = 36.0F;
 };
 
+struct ImageSettings
+{
+    float min_drag_size = 4.0F;
+};
+
 struct EraserSettings
 {
     float default_radius = 14.0F;
@@ -117,6 +122,7 @@ struct ToolsConfig
     BezierSettings      bezier;
     PenSettings         pen;
     TextSettings        text;
+    ImageSettings       image;
     EraserSettings      eraser;
     SelectSettings      select;
     OverlaySettings     overlay;

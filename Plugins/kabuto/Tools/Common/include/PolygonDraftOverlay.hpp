@@ -16,16 +16,6 @@ namespace Kabuto
 namespace Tools
 {
 
-/**
- * Draws the vertices and the rubber band of a polygon being created.
- *
- * The layer is a plain TObject added to the document node, so it is rendered
- * together with the shapes but is not visited by the document hit-test or by
- * the shape factory serialization. Points are stored in document coordinates,
- * the cursor is a global (screen) position. Every handle has a constant screen
- * size and the first vertex is highlighted as the point that closes the
- * polygon.
- */
 class PolygonDraftOverlay final : public TObject
 {
 public:

@@ -5,6 +5,7 @@
 #include "Interfaces/Package.hpp"
 #include "export/BezierShape.hpp"
 #include "export/EllipseShape.hpp"
+#include "export/ImageShape.hpp"
 #include "export/LineShape.hpp"
 #include "export/PenStrokeShape.hpp"
 #include "export/Polygon.hpp"
@@ -79,7 +80,9 @@ extern "C" bool INIT_PACKAGE_FUNC_NAME()
                                                       Kabuto::Shapes::PenStrokeShape::PEN_STROKE_SHAPE_ID,
                                                       &Kabuto::SVG::loadPenStroke) &&
         registerShape<Kabuto::Shapes::TextShape>(*exporter, *importer, Kabuto::Shapes::TextShape::TEXT_SHAPE_ID,
-                                                 &Kabuto::SVG::loadText);
+                                                 &Kabuto::SVG::loadText) &&
+        registerShape<Kabuto::Shapes::ImageShape>(*exporter, *importer, Kabuto::Shapes::ImageShape::IMAGE_SHAPE_ID,
+                                                  &Kabuto::SVG::loadImage);
 
     if (!registered)
     {

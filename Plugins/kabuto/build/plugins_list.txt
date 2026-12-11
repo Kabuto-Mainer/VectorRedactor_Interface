@@ -21,6 +21,7 @@
  ../Tools/BezierTool/libkabuto_BezierTool.so
  ../Tools/PenTool/libkabuto_PenTool.so
  ../Tools/TextTool/libkabuto_TextTool.so
+ ../Tools/ImageTool/libkabuto_ImageTool.so
  ../Tools/EditPolygonTool/libkabuto_EditPolygonTool.so
  ../Tools/EraserTool/libkabuto_EraserTool.so
  ../Tools/DeleteShapeTool/libkabuto_DeleteShapeTool.so

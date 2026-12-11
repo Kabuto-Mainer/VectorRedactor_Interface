@@ -31,8 +31,8 @@ inline constexpr std::size_t COLOR_CHANNEL_COUNT = 3;
 inline constexpr std::size_t HEX_COLOR_LENGTH    = 1 + 2 * COLOR_CHANNEL_COUNT;
 
 inline constexpr const char* TOOL_KEYS[] = {
-    "add_shape", "add_polygon", "edit_polygon", "delete_shape", "set_color",    "camera", "select",
-    "pen",       "bezier",      "eraser",       "rect_tool",    "ellipse_tool", "line",   "text",
+    "add_shape", "add_polygon", "edit_polygon", "delete_shape", "set_color", "camera", "select", "pen",
+    "bezier",    "eraser",      "rect_tool",    "ellipse_tool", "line",      "text",   "image",
 };
 
 inline bool isKnownTool(const std::string& key)
@@ -68,10 +68,11 @@ inline ToolsConfig defaultToolsConfig()
         {        "rect",         "assets/rect.png"},
         {        "line",         "assets/line.png"},
         {        "text",         "assets/text.png"},
+        {       "image",        "assets/image.png"},
     };
     config.toolbar = {
-        "select", "add_shape",    "add_polygon", "line",         "bezier",    "pen",
-        "text",   "edit_polygon", "eraser",      "delete_shape", "set_color", "camera",
+        "select", "add_shape",    "add_polygon", "line",         "bezier",    "pen",    "text",
+        "image",  "edit_polygon", "eraser",      "delete_shape", "set_color", "camera",
     };
     config.shapes = {
         {"rectangle", "Rectangle", "rectangle"},
@@ -486,6 +487,12 @@ inline ToolsConfig loadToolsConfig(const std::filesystem::path& path)
             ConfigDetail::readFloat(*text, "char_width_factor", config.text.char_width_factor, true);
         config.text.min_width  = ConfigDetail::readFloat(*text, "min_width", config.text.min_width, true);
         config.text.min_height = ConfigDetail::readFloat(*text, "min_height", config.text.min_height, true);
+    }
+
+    if (const auto image = ConfigDetail::objectField(*root, "image"))
+    {
+        config.image.min_drag_size =
+            ConfigDetail::readFloat(*image, "min_drag_size", config.image.min_drag_size, false);
     }
 
     if (const auto eraser = ConfigDetail::objectField(*root, "eraser"))
