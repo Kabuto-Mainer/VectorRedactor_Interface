@@ -36,11 +36,15 @@ namespace
 
 constexpr auto CONFIG_FILENAME = "./MartAlx::Palette.json";
 
+// FIXME: remove copypaste, refactor magic numbers
+
 static const struct Config
 {
 	public:
-		BoxF palette_placement = BoxF(Vec2F(1870.0F, 0.0F), Vec2F(1920.0F, 50.0F));
-		BoxF custom_color_popup_placement = BoxF(700.0F, 300.0F, 1050.0F, 800.0F);
+		const Vec2F custom_color_popup_size = Vec2F(350.0F, 500.0F);
+		Vec2F color_selection_button_size = Vec2F(50.0F, 50.0F);
+		Vec2F palette_placement = Vec2F(1870.0F, 0.0F);
+		Vec2F custom_color_popup_placement = Vec2F(700.0F, 300.0F);
 
 	public:
 		Config()
@@ -55,22 +59,45 @@ static const struct Config
 				auto parsed = json->parse(CONFIG_FILENAME);
 				if(parsed.has_value())
 				{
+					/* color_selection_button_size */
+
+					auto parsed_color_selection_button_size =
+						parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("color_selection_button_size");
+					if(parsed_color_selection_button_size.has_value())
+					{
+						auto array = parsed_color_selection_button_size->getValue();
+						if(array.size() == 2)
+						{
+							auto lt_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							auto lt_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
+							if(lt_x && lt_y)
+							{
+								color_selection_button_size = Vec2F(lt_x->getValue(), lt_y->getValue());
+							}
+							else
+							{
+								ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "color_selection_button_size: invalid values");
+							}
+						}
+						else
+						{
+							ApplicationCore::log(ApplicationCore::LogLevel::WARNING, "color_selection_button_size: invalid array size");
+						}
+					}
+
 					/* palette_placement */
 
 					auto parsed_palette_placement = parsed->get<Kabuto::IJSON::TypeValue::ARRAY>("palette_placement");
 					if(parsed_palette_placement.has_value())
 					{
 						auto array = parsed_palette_placement->getValue();
-						if(array.size() == 4)
+						if(array.size() == 2)
 						{
 							auto lt_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
 							auto lt_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							auto rb_x = array[2]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							auto rb_y = array[3]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							if(lt_x && lt_y && rb_x && rb_y)
+							if(lt_x && lt_y)
 							{
-								palette_placement = BoxF(lt_x->getValue(), lt_y->getValue(),
-										rb_x->getValue(), rb_y->getValue());
+								palette_placement = Vec2F(lt_x->getValue(), lt_y->getValue());
 							}
 							else
 							{
@@ -93,16 +120,13 @@ static const struct Config
 					if(parsed_custom_color_popup_placement.has_value())
 					{
 						auto array = parsed_custom_color_popup_placement->getValue();
-						if(array.size() == 4)
+						if(array.size() == 2)
 						{
 							auto lt_x = array[0]->get<Kabuto::IJSON::TypeValue::FLOAT>();
 							auto lt_y = array[1]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							auto rb_x = array[2]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							auto rb_y = array[3]->get<Kabuto::IJSON::TypeValue::FLOAT>();
-							if(lt_x && lt_y && rb_x && rb_y)
+							if(lt_x && lt_y)
 							{
-								custom_color_popup_placement = BoxF(lt_x->getValue(), lt_y->getValue(),
-										rb_x->getValue(), rb_y->getValue());
+								custom_color_popup_placement = Vec2F(lt_x->getValue(), lt_y->getValue());
 							}
 							else
 							{
@@ -196,9 +220,9 @@ void Palette::Node::customColorButtonAction()
     const auto get_color_caption = [](const std::string& name, float color_value) -> UIFW::Text
     { return UIFW::Text(std::format("{} : {}", name, static_cast<uint8_t>(color_value))); };
 
-    auto window        = std::make_unique<UIFW::StandardWindow>(CONFIG.custom_color_popup_placement, "Select color");
+    auto window        = std::make_unique<UIFW::StandardWindow>(BoxF(CONFIG.custom_color_popup_placement, CONFIG.custom_color_popup_placement + CONFIG.custom_color_popup_size), "Select color");
     auto color_preview = std::make_unique<UIFW::ColorPreviewWindow>(BoxF(75.0F, 300.0F, 275.0F, 400.0F));
-    auto color_preview_caption = std::make_unique<UIFW::TextWindow>(BoxF(85.0F, 400.0F, 275.0F, 450.0F));
+    auto color_preview_caption = std::make_unique<UIFW::TextWindow>(BoxF(85.0F, 400.0F, 275.0F, 420.0F));
     color_preview_caption->setText(UIFW::Text("Color preview"));
 
     const auto current_color = get_color();
@@ -264,7 +288,7 @@ void Palette::Node::customColorButtonAction()
 }
 
 Palette::Node::Node() :
-    UIFW::FramedWindow(CONFIG.palette_placement) // 50x50
+    UIFW::FramedWindow(BoxF(CONFIG.palette_placement, CONFIG.palette_placement + CONFIG.color_selection_button_size))
 {
     auto switcher = std::make_unique<UIFW::VerticalSwitcher>(BoxF(box().size()));
 
