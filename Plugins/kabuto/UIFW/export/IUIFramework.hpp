@@ -113,6 +113,10 @@ class IUIFramework::Button : public TWidget
 
 class IUIFramework::Switcher : public TWidget
 {
+public:
+    virtual bool isActive() const       = 0;
+    virtual void setActive(bool active) = 0;
+    virtual void deactivate()           = 0;
 }; // class Switcher
 
 class IUIFramework::ContextMenu : public TWidget
@@ -126,17 +130,26 @@ class IUIFramework::ButtonPool : public TWidget
 {
 public:
     virtual void add(std::unique_ptr<Button> button) = 0;
+    virtual void setFixed(bool fixed)                = 0;
+    virtual bool isFixed() const                     = 0;
 }; // class ButtonPool
 
 class IUIFramework::SwitcherPool : public TWidget
 {
 public:
     virtual void add(std::unique_ptr<Switcher> switcher) = 0;
+    virtual void setFixed(bool fixed)                    = 0;
+    virtual bool isFixed() const                         = 0;
 }; // class SwitcherPool
 
 class IUIFramework::WindowMenu : public TWidget
 {
 public:
+    virtual void setLabel(const std::string& label)      = 0;
+    virtual BoxF contentBox() const                      = 0;
+    virtual void add(std::unique_ptr<TWidget> widget)    = 0;
+    virtual void setFixed(bool fixed)                    = 0;
+    virtual bool isFixed() const                         = 0;
     virtual void add(std::unique_ptr<Button> button)     = 0;
     virtual void add(std::unique_ptr<Switcher> switcher) = 0;
     virtual void add(std::unique_ptr<ContextMenu> menu)  = 0;
@@ -220,12 +233,13 @@ struct IUIFramework::ButtonDescription
 
 struct IUIFramework::SwitcherDescription
 {
-    BoxF                       box;
-    std::optional<std::string> text;
-    std::optional<Icon>        icon;
-    Action                     on_active;
-    Action                     on_deactive;
-    Role                       role = Role::DEFAULT;
+    BoxF                            box;
+    std::optional<std::string>      text;
+    std::optional<Icon>             icon;
+    std::optional<IRenderer::Color> fill;
+    Action                          on_active;
+    Action                          on_deactive;
+    Role                            role = Role::DEFAULT;
 }; // struct SwitcherDescription
 
 struct IUIFramework::ContextMenuDescription
@@ -242,6 +256,8 @@ struct IUIFramework::ButtonPoolDescription
     Vec2F     size;
     Direction direction = Direction::VERTICAL;
     Role      role      = Role::DEFAULT;
+    float     gap       = 4.0F;
+    bool      fixed     = false;
 }; // struct ButtonPoolDescription
 
 struct IUIFramework::SwitcherPoolDescription
@@ -250,6 +266,8 @@ struct IUIFramework::SwitcherPoolDescription
     Vec2F     size;
     Direction direction = Direction::VERTICAL;
     Role      role      = Role::DEFAULT;
+    float     gap       = 4.0F;
+    bool      fixed     = false;
 }; // struct SwitcherPoolDescription
 
 struct IUIFramework::WindowMenuDescription
@@ -258,7 +276,8 @@ struct IUIFramework::WindowMenuDescription
     std::optional<EventHandler> on_event;
     std::optional<Action>       on_close;
     std::optional<std::string>  label;
-    Role                        role = Role::DEFAULT;
+    Role                        role  = Role::DEFAULT;
+    bool                        fixed = false;
 }; // struct WindowMenuDescription
 
 struct IUIFramework::LabelDescription

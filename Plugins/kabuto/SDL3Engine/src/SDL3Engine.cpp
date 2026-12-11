@@ -1336,7 +1336,10 @@ void SDL3Engine::pushClip(const BoxF& box)
     assert(renderer_);
 
     SDL_Rect previous = {};
-    SDL_GetRenderClipRect(renderer_, &previous);
+    if (SDL_RenderClipEnabled(renderer_))
+    {
+        SDL_GetRenderClipRect(renderer_, &previous);
+    }
     clip_stack_.push_back(previous);
 
     const SDL_Rect clip = {
@@ -1360,6 +1363,13 @@ void SDL3Engine::popClip()
 
     const SDL_Rect previous = clip_stack_.back();
     clip_stack_.pop_back();
+
+    if (previous.w <= 0 || previous.h <= 0)
+    {
+        SDL_SetRenderClipRect(renderer_, nullptr);
+        return;
+    }
+
     SDL_SetRenderClipRect(renderer_, &previous);
 }
 
@@ -1520,6 +1530,13 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
 
     const SDL_FRect dst = {block_x, block_y, static_cast<float>(block_w), static_cast<float>(block_h)};
 
+    SDL_Rect   previous_clip = {};
+    const bool had_clip      = SDL_RenderClipEnabled(renderer_);
+    if (had_clip)
+    {
+        SDL_GetRenderClipRect(renderer_, &previous_clip);
+    }
+
     const SDL_Rect clip = {
         static_cast<int>(std::floor(left)),
         static_cast<int>(std::floor(top)),
@@ -1547,7 +1564,8 @@ void SDL3Engine::renderText(const Color& color, const BoxF& box, const std::stri
         }
     }
 
-    SDL_SetRenderClipRect(renderer_, nullptr);
+    const bool restore_clip = had_clip && previous_clip.w > 0 && previous_clip.h > 0;
+    SDL_SetRenderClipRect(renderer_, restore_clip ? &previous_clip : nullptr);
 
     if (owns)
     {

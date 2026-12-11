@@ -1,0 +1,14 @@
+{
+    "icons": {
+        "camera": "assets/camera.png"
+    },
+    "toolbar": [
+        "camera"
+    ],
+    "active_tool": "camera",
+    "camera": {
+        "zoom_step": 0.1,
+        "pan_step": 50.0,
+        "fast_pan_factor": 4.0
+    }
+}

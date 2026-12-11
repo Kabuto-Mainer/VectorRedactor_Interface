@@ -5,6 +5,7 @@
 #include "kabuto/UIFW/export/IUIFramework.hpp"
 
 #include <memory>
+#include <string>
 #include <vector>
 
 extern "C" InitPackageFunc INIT_PACKAGE_FUNC_NAME;
@@ -21,12 +22,18 @@ std::vector<IRenderer::Color> defaultSwatches();
 
 struct PaletteConfig
 {
-    float                         left            = 24.0F;
-    float                         top             = 24.0F;
-    float                         width           = 264.0F;
-    float                         switcher_height = 28.0F;
-    IRenderer::Color              default_color   = DEFAULT_COLOR;
-    std::vector<IRenderer::Color> swatches        = defaultSwatches();
+    float                         left          = 16.0F;
+    float                         top           = 948.0F;
+    float                         width         = 1'888.0F;
+    float                         height        = 116.0F;
+    float                         padding       = 8.0F;
+    float                         swatch_size   = 32.0F;
+    float                         gap           = 6.0F;
+    int                           rows          = 2;
+    int                           columns       = 16;
+    std::string                   label         = "Палитра";
+    IRenderer::Color              default_color = DEFAULT_COLOR;
+    std::vector<IRenderer::Color> swatches      = defaultSwatches();
 };
 
 class CPalette final : public Common::IPalette
@@ -49,7 +56,7 @@ private:
     Color color_;
 }; // class CPalette
 
-std::unique_ptr<IUIFramework::SwitcherPool> createPaletteView(IUIFramework& framework, Common::IPalette& palette,
+std::unique_ptr<IUIFramework::WindowMenu> createPaletteWindow(IUIFramework& framework, Common::IPalette& palette,
                                                               const PaletteConfig& config);
 
 } // namespace Palette

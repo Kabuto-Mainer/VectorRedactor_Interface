@@ -1,0 +1,15 @@
+{
+    "icons": {
+        "select": "assets/select.png"
+    },
+    "toolbar": [
+        "select"
+    ],
+    "active_tool": "select",
+    "select": {
+        "handle_half_size": 4.5,
+        "rotate_handle_dist": 26.0,
+        "min_shape_size": 4.0,
+        "min_marquee_size": 2.0
+    }
+}

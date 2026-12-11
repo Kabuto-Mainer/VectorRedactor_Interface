@@ -1,0 +1,12 @@
+{
+    "icons": {
+        "rect": "assets/rect.png"
+    },
+    "toolbar": [
+        "rect_tool"
+    ],
+    "active_tool": "rect_tool",
+    "shape_drag": {
+        "min_drag_size": 4.0
+    }
+}

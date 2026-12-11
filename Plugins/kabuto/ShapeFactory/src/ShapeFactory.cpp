@@ -48,6 +48,9 @@ private:
 
 bool CShapeFactory::load(const std::string& path) const
 {
+    constexpr const char* FORMAT_MAGIC   = "KSHAPES";
+    constexpr int         FORMAT_VERSION = 1;
+
     std::ifstream file{path};
     if (!file.is_open())
     {
@@ -55,17 +58,39 @@ bool CShapeFactory::load(const std::string& path) const
         return false;
     }
 
+    std::string magic;
+    int         version = 0;
+    if (!(file >> magic >> version) || magic != FORMAT_MAGIC || version != FORMAT_VERSION)
+    {
+        ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Invalid shape file header in '%s'",
+                                        path.c_str());
+        return false;
+    }
+
     auto shapes = std::vector<std::unique_ptr<IDocument::TShape>>();
 
-    file >> std::ws;
-    while (file.peek() != std::char_traits<char>::eof())
+    while (true)
     {
+        file >> std::ws;
+        if (file.peek() == std::char_traits<char>::eof())
+        {
+            break;
+        }
+
+        std::string keyword;
+        if (!(file >> keyword) || keyword != "SHAPE")
+        {
+            ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Invalid shape record in '%s'",
+                                            path.c_str());
+            return false;
+        }
+
         IDocument::TShape::TypeID type_id = 0;
         if (!(file >> type_id))
         {
             ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Invalid shape IID in file '%s'",
                                             path.c_str());
-            break;
+            return false;
         }
 
         const auto found = map_.find(type_id);
@@ -73,7 +98,7 @@ bool CShapeFactory::load(const std::string& path) const
         {
             ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Shape IID %llu is not registered",
                                             static_cast<unsigned long long>(type_id));
-            break;
+            return false;
         }
 
         std::unique_ptr<IDocument::TShape> shape = found->second.loader(file);
@@ -82,11 +107,10 @@ bool CShapeFactory::load(const std::string& path) const
             ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR,
                                             "Failed to load shape with IID %llu from '%s'",
                                             static_cast<unsigned long long>(type_id), path.c_str());
-            break;
+            return false;
         }
 
         shapes.push_back(std::move(shape));
-        file >> std::ws;
     }
 
     if (file.bad())
@@ -131,8 +155,12 @@ bool CShapeFactory::save(const std::string& path) const
         return false;
     }
 
+    file << "KSHAPES 1\n";
+
+    bool saved = true;
+
     CSaveVisitor visitor(
-        [this](IDocument::TShape& shape, std::ostream& stream) -> bool
+        [this, &saved](IDocument::TShape& shape, std::ostream& stream) -> bool
         {
             const auto found = map_.find(shape.tid());
             if (found == map_.end())
@@ -143,7 +171,7 @@ bool CShapeFactory::save(const std::string& path) const
                 return true;
             }
 
-            stream << shape.tid() << ' ';
+            stream << "SHAPE " << shape.tid() << ' ';
             found->second.saver(shape, stream);
             stream << '\n';
 
@@ -151,6 +179,7 @@ bool CShapeFactory::save(const std::string& path) const
             {
                 ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Failed to save shape with IID %llu",
                                                 static_cast<unsigned long long>(shape.tid()));
+                saved = false;
                 return false;
             }
 
@@ -161,7 +190,7 @@ bool CShapeFactory::save(const std::string& path) const
 
     document->accept(visitor);
 
-    if (!file)
+    if (!saved || !file)
     {
         ApplicationCore::instance().log(ApplicationCore::LogLevel::ERROR, "Failed to write file '%s'", path.c_str());
         return false;

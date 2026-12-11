@@ -1,4 +1,18 @@
 {
     "min_scale": 0.05,
-    "max_scale": 20.0
+    "max_scale": 20.0,
+    "window_left": 156,
+    "window_top": 88,
+    "window_width": 1748,
+    "window_height": 852,
+    "viewport_width": 1748,
+    "viewport_height": 824,
+    "canvas_width": 1920,
+    "canvas_height": 1080,
+    "scrollbar_size": 16.0,
+    "ui_margin": 8.0,
+    "zoom_panel_width": 320.0,
+    "zoom_panel_height": 30.0,
+    "zoom_step": 0.25,
+    "title": "Документ"
 }

@@ -1,0 +1,27 @@
+{
+    "icons": {
+        "rectangle": "assets/rectangle.png",
+        "ellipse": "assets/ellipse.png"
+    },
+    "toolbar": [
+        "add_shape"
+    ],
+    "active_tool": "add_shape",
+    "add_shape": {
+        "min_drag_size": 2.0,
+        "menu_item_width": 140.0,
+        "menu_item_height": 28.0,
+        "shapes": [
+            {
+                "type": "rectangle",
+                "label": "Rectangle",
+                "icon": "rectangle"
+            },
+            {
+                "type": "ellipse",
+                "label": "Ellipse",
+                "icon": "ellipse"
+            }
+        ]
+    }
+}

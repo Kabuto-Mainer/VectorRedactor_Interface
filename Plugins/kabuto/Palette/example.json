@@ -1,8 +1,14 @@
 {
-    "left": 24,
-    "top": 24,
-    "width": 264,
-    "switcher_height": 28,
+    "left": 16,
+    "top": 948,
+    "width": 1888,
+    "height": 116,
+    "padding": 8,
+    "swatch_size": 32,
+    "gap": 6,
+    "rows": 2,
+    "columns": 16,
+    "label": "Палитра",
     "default_color": "#007AFF",
     "swatches": [
         "#000000",

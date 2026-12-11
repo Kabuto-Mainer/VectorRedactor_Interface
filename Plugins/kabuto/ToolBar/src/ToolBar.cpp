@@ -243,6 +243,7 @@ void TToolBar::rebuild()
     window_description.box   = box;
     window_description.label = config_.label;
     window_description.role  = IUIFramework::Role::DEFAULT;
+    window_description.fixed = true;
 
     std::unique_ptr<IUIFramework::WindowMenu> window = framework->create(window_description);
     if (!window)
@@ -256,6 +257,7 @@ void TToolBar::rebuild()
     pool_description.size      = Vec2F(box.size().x() - 2.0F * config_.padding, pool_size);
     pool_description.direction = IUIFramework::Direction::VERTICAL;
     pool_description.role      = IUIFramework::Role::DEFAULT;
+    pool_description.fixed     = true;
 
     std::unique_ptr<IUIFramework::SwitcherPool> pool = framework->create(pool_description);
     if (!pool)
