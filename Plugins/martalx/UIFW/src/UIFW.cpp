@@ -353,7 +353,6 @@ StandardWindow::StandardWindow(const BoxF& box, const std::string& caption /* = 
 
     const auto on_drag = [this](const Vec2F &dpos) -> void
     {
-	    ApplicationCore::log(ApplicationCore::LogLevel::OK, "dpos = {%g, %g}", dpos.x(), dpos.y());
 	    auto new_box = this->box();
 	    new_box.setCenter(new_box.center() + dpos);
 	    this->setBox(new_box);
@@ -485,7 +484,6 @@ bool AButton::processEvent(const IInputPump::Event& event)
     /* NOTE: Cursor hitting is not important in DRAGGING */
     if(state_ == State::DRAGGING)
     {
-	    ApplicationCore::log(ApplicationCore::LogLevel::OK, "DRAGGING");
 	    switch(event_mouse.type())
 	    {
 		    case IInputPump::EventMouse::Type::LEFT_BUTTON_RELEASING:
@@ -502,7 +500,6 @@ bool AButton::processEvent(const IInputPump::Event& event)
 
     if (BoxF(Vec2F(0, 0), box().size()).contains(mapGlobalToLocal(event_mouse.cursorPos())))
     {
-	ApplicationCore::log(ApplicationCore::LogLevel::OK, "button processEvent: contains");
         switch (event_mouse.type())
         {
             case IInputPump::EventMouse::Type::LEFT_BUTTON_PRESSING:
@@ -554,7 +551,6 @@ bool AButton::processEvent(const IInputPump::Event& event)
                         return false;
 
                     case State::PRESSED:
-			ApplicationCore::log(ApplicationCore::LogLevel::OK, "PRESSED->DRAGGING");
 			state_ = State::DRAGGING;
 			break;
 
